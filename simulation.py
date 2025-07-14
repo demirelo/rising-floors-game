@@ -116,41 +116,74 @@ class Protocol:
         net_usdc = usdc_amount - fee
         self.allocate_fee(fee)
         
-        tokens_bought_total = 0
-        usdc_remaining = net_usdc
+        # --- Updated logic: allow dynamic creation of premium tiers so the bonding
+        # curve can scale indefinitely. This removes the previous hard cap that
+        # stopped at ~12× the floor price once the initial 100 tiers were filled. ---
 
-        for tier in self.tiers:
+        tokens_bought_total = 0.0
+        usdc_remaining = net_usdc
+        tier_idx = 0
+
+        # Continue purchasing until the user's USDC has been fully utilised (or it
+        # becomes negligibly small).
+        while usdc_remaining > 1e-6:
+            # If we've run out of tiers, append a fresh one at a 2.5% price step.
+            if tier_idx >= len(self.tiers):
+                last_price = self.tiers[-1].price
+                new_price = last_price * 1.025  # Same 2.5% step used elsewhere
+                self.tiers.append(Tier(new_price, self.tier_width, 0))
+
+            tier = self.tiers[tier_idx]
+
+            # If this tier is already full, move on.
+            if tier.tokens >= tier.capacity - 1e-9:
+                tier_idx += 1
+                continue
+
+            # Determine how much of this tier we can buy with the remaining USDC.
+            available_tokens = tier.capacity - tier.tokens
+            cost_to_fill = available_tokens * tier.price
+            usdc_to_spend = min(usdc_remaining, cost_to_fill)
+
+            # Spend the determined amount.
+            usdc_remaining -= usdc_to_spend
+
+            # Convert the USDC spent in this tier to tokens.
+            if tier.price <= 0:
+                tier_idx += 1
+                continue
+
+            tokens_to_buy = usdc_to_spend / tier.price
+
+            # Record-keeping & accounting ------------------------------------------------------
+            current_floor_for_calc = self.floor_price
+
+            tier.tokens += tokens_to_buy
+            self.supply += tokens_to_buy
+            self.s_f += tokens_to_buy
+            tokens_bought_total += tokens_to_buy
+
+            # Split the value between floor backing and any premium liquidity.
+            floor_part = tokens_to_buy * current_floor_for_calc
+            self.treasury += floor_part
+
+            if tier.price > current_floor_for_calc:
+                premium_part = tokens_to_buy * (tier.price - current_floor_for_calc)
+                tier.liquidity += premium_part
+
+            # Re-compute the floor price after this purchase.
+            self.floor_price = self.treasury / self.s_f if self.s_f > 0 else 0
+            self.tiers[0].price = self.floor_price
+
+            # If we haven't filled the tier, we're done (no more USDC left).
             if usdc_remaining <= 1e-6:
                 break
 
-            if tier.tokens < tier.capacity:
-                available_tokens = tier.capacity - tier.tokens
-                cost_to_fill = available_tokens * tier.price
-                
-                usdc_to_spend = min(usdc_remaining, cost_to_fill)
-                usdc_remaining -= usdc_to_spend
+            # Otherwise, proceed to the next tier.
+            if tier.tokens >= tier.capacity - 1e-9:
+                tier_idx += 1
 
-                if tier.price <= 0: continue
-                tokens_to_buy = usdc_to_spend / tier.price
-                
-                current_floor_for_calc = self.floor_price
-                
-                tier.tokens += tokens_to_buy
-                self.supply += tokens_to_buy
-                self.s_f += tokens_to_buy
-                tokens_bought_total += tokens_to_buy
-
-                floor_part = tokens_to_buy * current_floor_for_calc
-                self.treasury += floor_part
-                
-                if tier.price > current_floor_for_calc:
-                    premium_part = tokens_to_buy * (tier.price - current_floor_for_calc)
-                    tier.liquidity += premium_part
-
-                # Update floor price. The previous "top-up" logic was flawed and has been removed.
-                self.floor_price = self.treasury / self.s_f if self.s_f > 0 else 0
-                self.tiers[0].price = self.floor_price
-
+        # Keep the price pointer in sync with the updated tiers list.
         self._update_current_tier_idx()
         return tokens_bought_total
 

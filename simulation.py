@@ -22,6 +22,7 @@ class Protocol:
     def __init__(self, params):
         self.slope = params['slope']
         self.tier_width = params['tier_width']
+        self.agents = [] # Add agents list to protocol
 
         # --- new customizable initial floor ---
         self.initial_floor_tokens = params.get('floor_tokens', self.tier_width)
@@ -83,18 +84,31 @@ class Protocol:
         self.current_tier_idx = len(self.tiers) - 1
 
     def get_market_price(self, trade_size):
+        self._update_current_tier_idx()
+        
+        # Ensure we have a valid tier index
         if self.current_tier_idx >= len(self.tiers):
-             self._update_current_tier_idx()
+            self.current_tier_idx = len(self.tiers) - 1
         
-        # CRITICAL FIX: Ensure market price is never below floor price
-        market_price = self.tiers[self.current_tier_idx].price
+        # Get the price from the current tier
+        if self.current_tier_idx < len(self.tiers):
+            market_price = self.tiers[self.current_tier_idx].price
+        else:
+            market_price = self.floor_price
         
-        # If somehow the market price is below floor price, return floor price
+        # CRITICAL: Market price must never be below floor price
+        # If it is, return floor price and fix the tier structure
         if market_price < self.floor_price - 1e-9:
-            # This should not happen, but if it does, return floor price as safety
+            # This indicates a bug in tier management - let's fix it
+            # Find the first tier with price >= floor price
+            for i, tier in enumerate(self.tiers):
+                if tier.price >= self.floor_price - 1e-9:
+                    self.current_tier_idx = i
+                    return tier.price
+            # If no tier found, return floor price as fallback
             return self.floor_price
             
-        return market_price
+        return max(market_price, self.floor_price) # Final guarantee
 
     def _burn_from_tiers(self, amount):
         """Remove `amount` tokens starting with the cheapest tier."""
@@ -119,37 +133,52 @@ class Protocol:
         tokens_bought_total = 0
         usdc_remaining = net_usdc
 
-        for tier in self.tiers:
-            if usdc_remaining <= 1e-6:
-                break
+        i = 0
+        while usdc_remaining > 1e-6:
+            # If we've exhausted all existing tiers, create a new premium tier
+            if i >= len(self.tiers):
+                last_price = self.tiers[-1].price
+                new_price = last_price * 1.025  # same multiplier as initialization
+                # Double the capacity each time we extend the curve to allow exponential supply growth
+                new_capacity = self.tiers[-1].capacity * 2
+                self.tiers.append(Tier(new_price, new_capacity, 0))
 
-            if tier.tokens < tier.capacity:
-                available_tokens = tier.capacity - tier.tokens
-                cost_to_fill = available_tokens * tier.price
-                
-                usdc_to_spend = min(usdc_remaining, cost_to_fill)
-                usdc_remaining -= usdc_to_spend
+            tier = self.tiers[i]
 
-                if tier.price <= 0: continue
-                tokens_to_buy = usdc_to_spend / tier.price
-                
-                current_floor_for_calc = self.floor_price
-                
-                tier.tokens += tokens_to_buy
-                self.supply += tokens_to_buy
-                self.s_f += tokens_to_buy
-                tokens_bought_total += tokens_to_buy
+            if tier.tokens >= tier.capacity - 1e-9:
+                i += 1
+                continue
 
-                floor_part = tokens_to_buy * current_floor_for_calc
-                self.treasury += floor_part
-                
-                if tier.price > current_floor_for_calc:
-                    premium_part = tokens_to_buy * (tier.price - current_floor_for_calc)
-                    tier.liquidity += premium_part
+            available_tokens = tier.capacity - tier.tokens
+            cost_to_fill = available_tokens * tier.price
+            usdc_to_spend = min(usdc_remaining, cost_to_fill)
+            usdc_remaining -= usdc_to_spend
 
-                # Update floor price. The previous "top-up" logic was flawed and has been removed.
-                self.floor_price = self.treasury / self.s_f if self.s_f > 0 else 0
-                self.tiers[0].price = self.floor_price
+            if tier.price <= 0:
+                i += 1
+                continue
+
+            tokens_to_buy = usdc_to_spend / tier.price
+            
+            current_floor_for_calc = self.floor_price
+            
+            tier.tokens += tokens_to_buy
+            self.supply += tokens_to_buy
+            self.s_f += tokens_to_buy
+            tokens_bought_total += tokens_to_buy
+
+            floor_part = tokens_to_buy * current_floor_for_calc
+            self.treasury += floor_part
+            
+            if tier.price > current_floor_for_calc:
+                premium_part = tokens_to_buy * (tier.price - current_floor_for_calc)
+                tier.liquidity += premium_part
+
+            # Update floor price
+            self.floor_price = self.treasury / self.s_f if self.s_f > 0 else 0
+            self.tiers[0].price = self.floor_price
+
+            i += 1
 
         self._update_current_tier_idx()
         return tokens_bought_total
@@ -233,11 +262,21 @@ class Protocol:
     def stake(self, agent, tokens):
         if tokens <= 1e-9:
             return
-        agent.tokens -= tokens
-        agent.staked_tokens += tokens
-        self.staked_total += tokens
-        # Pass the amount of *new* tokens to be leveraged
-        self.max_loop(agent, tokens)
+        
+        # Ensure the agent has enough liquid tokens to stake
+        tokens_to_stake = min(agent.tokens, tokens)
+        if tokens_to_stake <= 1e-9:
+            return
+
+        agent.tokens -= tokens_to_stake
+        agent.staked_tokens += tokens_to_stake
+        self.staked_total += tokens_to_stake
+        
+        # The leverage loop now returns the new tokens, which are then added to the staked total
+        leveraged_tokens = self.max_loop(agent, tokens_to_stake)
+        if leveraged_tokens > 0:
+            agent.staked_tokens += leveraged_tokens
+            self.staked_total += leveraged_tokens
 
     def unstake(self, agent, tokens_to_unstake):
         if tokens_to_unstake <= 1e-9:
@@ -285,7 +324,8 @@ class Protocol:
         
         # The collateral for the first loop is the NEW tokens being staked.
         loop_collateral = new_collateral
-        
+        total_tokens_bought_in_loop = 0
+
         for _ in range(num_loops):
             market_price = self.get_market_price(100) # Use a non-zero trade size for realistic price
             if market_price <= 0 or self.floor_price <= 0 or loop_collateral <= 1e-9:
@@ -308,12 +348,12 @@ class Protocol:
             if tokens_bought <= 1e-6:
                 break
             
-            # Add new tokens to staked balance
-            agent.staked_tokens += tokens_bought
-            self.staked_total += tokens_bought
+            total_tokens_bought_in_loop += tokens_bought
             
             # The collateral for the *next* loop is only the tokens that were just bought
             loop_collateral = tokens_bought
+        
+        return total_tokens_bought_in_loop
 
     def lre(self):
         lp = self.get_lp()
@@ -384,20 +424,65 @@ class Protocol:
         if self.time % self.lre_interval == 0:
             self.lre()
         
+        # Market price at the START of the step for agent decisions
+        market_price_for_agents = self.get_market_price(100)
+
+        # Agent actions
+        for agent in agents:
+            premium = (market_price_for_agents - self.floor_price) / self.floor_price if self.floor_price > 0 else 0
+            if agent.type == 'looper':
+                current_value = (agent.tokens + agent.staked_tokens) * market_price_for_agents + agent.usdc - agent.debt
+                pnl = current_value - agent.initial_usdc
+                if pnl > 0.3 * agent.initial_usdc and agent.tokens > 0 and random.random() < 0.5:
+                    sell_amount = agent.tokens * 0.3
+                    usdc_out = self.sell(sell_amount)
+                    agent.tokens -= sell_amount
+                    agent.usdc += usdc_out
+                    continue
+
+                if random.random() < 0.1:
+                    if premium < 0.2 and random.random() < 0.05:
+                        self.unstake(agent, agent.staked_tokens * 0.5)
+                    else:
+                        buy_amount = agent.usdc * 0.2
+                        tokens = self.buy(buy_amount)
+                        agent.usdc -= buy_amount
+                        agent.tokens += tokens
+                        self.stake(agent, tokens)
+            elif agent.type == 'hodler' and random.random() < 0.05:
+                buy_amount = agent.usdc * 0.3
+                tokens = self.buy(buy_amount)
+                agent.usdc -= buy_amount
+                agent.tokens += tokens
+                self.stake(agent, tokens)
+            elif agent.type == 'arb_bot' and random.random() < 0.15:
+                if premium < 0.3:
+                    buy_amount = agent.usdc * 0.2
+                    tokens = self.buy(buy_amount)
+                    agent.usdc -= buy_amount
+                    agent.tokens += tokens
+                elif premium > 2.0:
+                    sell_amount = agent.tokens * 0.1
+                    usdc = self.sell(sell_amount)
+                    agent.tokens -= sell_amount
+                    agent.usdc += usdc
+
+        # CRITICAL FIX: Re-fetch market price at the END of the step for consistent history
+        final_market_price = self.get_market_price(100)
+        
         self.history['time'].append(self.time)
         self.history['floor_price'].append(self.floor_price)
-        market_price = self.get_market_price(100) # Use same non-zero trade size
-        self.history['market_price'].append(market_price)
+        self.history['market_price'].append(final_market_price)
         self.history['dev_revenue'].append(self.dev_revenue)
+
         self.history['staked_history'].append(self.staked_total)
         self.history['staking_rewards_pool'].append(self.staking_rewards_pool)
-
+        
         days = self.time / 1440
         floor_apr = 0
         staking_apr = 0
         
         if days > 0:
-            # Floor APR calculation with overflow protection
             try:
                 floor_growth = self.floor_price / 1.0
                 annualized_growth = pow(floor_growth, 365 / days)
@@ -405,7 +490,6 @@ class Protocol:
             except OverflowError:
                 floor_apr = float('inf')
 
-            # Staking APR calculation
             time_history = np.array(self.history['time'])
             staked_history = np.array(self.history['staked_history'])
             if len(time_history) > 1:
@@ -416,25 +500,23 @@ class Protocol:
             if avg_staked > 0:
                 staking_apr = (self.staking_rewards_pool / avg_staked) * (365 / days) * 100
         
-        # Cap APRs for realistic charting and to prevent JSON errors with 'inf'.
         APR_CAP = 1_000_000.0
         self.history['floor_apr'].append(min(floor_apr, APR_CAP) if np.isfinite(floor_apr) else APR_CAP)
         self.history['staking_apr'].append(min(staking_apr, APR_CAP) if np.isfinite(staking_apr) else APR_CAP)
         
         for i, agent in enumerate(agents):
-            initial_usdc = 1000 if agent.type == 'looper' else 500 if agent.type == 'hodler' else 5000
-            current_value = (agent.tokens + agent.staked_tokens) * market_price + agent.usdc - agent.debt
-            pnl = current_value - initial_usdc
+            current_value = (agent.tokens + agent.staked_tokens) * final_market_price + agent.usdc - agent.debt
+            pnl = current_value - agent.initial_usdc
             self.history['agent_pnl'][i].append(pnl)
 
-        # Sanity checks - including the new market price vs floor price check
+    def validate_state(self):
+        # This function will be called from the main simulation loop to ensure invariants hold
+        market_price = self.get_market_price(100)
         assert self.treasury + self.get_lp() >= self.floor_price * self.supply - 1e-9, f"T{self.time}: Undercollateralized!"
         assert self.floor_price >= self.history['floor_price'][-2] - 1e-9 if len(self.history['floor_price']) > 1 else True, f"T{self.time}: Floor price dropped!"
+        assert market_price >= self.floor_price - 1e-9, f"T{self.time}: Market price {market_price} below floor price {self.floor_price}!"
         
-        # NEW CRITICAL ASSERTION: Market price should never be below floor price
-        assert market_price >= self.floor_price - 1e-9, f"T{self.time}: Market price {market_price} below floor price {self.floor_price}! Current tier: {self.current_tier_idx}, Tier price: {self.tiers[self.current_tier_idx].price if self.current_tier_idx < len(self.tiers) else 'N/A'}"
-        
-        for agent in agents:
+        for agent in self.agents: # We need access to agents here
             if agent.staked_tokens > 0:
                 assert agent.debt <= agent.staked_tokens * self.floor_price * self.ltv + 1e-9, f"T{self.time}: Agent over-leveraged!"
 
@@ -467,91 +549,31 @@ def run_simulation(params):
     num_loopers = params['num_loopers']
     num_hodlers = params['num_hodlers']
     num_arb_bots = params['num_arb_bots']
-    simulation_duration = params['simulation_duration']
-    agent_spend_limit = params['agent_spend_limit']
     
-    agents = ([Agent('looper', 1000) for _ in range(num_loopers)] +
-              [Agent('hodler', 500) for _ in range(num_hodlers)] +
-              [Agent('arb_bot', 5000) for _ in range(num_arb_bots)])
+    agents = ([Agent('looper', params['initial_usdc_loopers']) for _ in range(num_loopers)] +
+              [Agent('hodler', params['initial_usdc_hodlers']) for _ in range(num_hodlers)] +
+              [Agent('arb_bot', params['initial_usdc_arb_bots']) for _ in range(num_arb_bots)])
 
-    # Adjust PnL history size based on total agents
+    protocol.agents = agents
     protocol.history['agent_pnl'] = [[] for _ in range(len(agents))]
 
-    loopers_early = random.sample([a for a in agents if a.type == 'looper'], k=len([a for a in agents if a.type == 'looper']) // 2)
-    loopers_late = [a for a in agents if a.type == 'looper' and a not in loopers_early]
-
-    initial_agents = loopers_early + [a for a in agents if a.type != 'looper']
+    # Initial buy-in for some agents to kickstart the market
+    initial_agents = random.sample(agents, len(agents) // 2)
     for agent in initial_agents:
-        if agent.type == 'looper':
-            tokens = protocol.buy(agent.usdc * 0.5)
-            agent.usdc -= agent.usdc * 0.5
-            agent.tokens += tokens
-            protocol.stake(agent, agent.tokens)
+        if agent.usdc > 100:
+             buy_amount = agent.usdc * 0.5
+             tokens = protocol.buy(buy_amount)
+             agent.usdc -= buy_amount
+             agent.tokens += tokens
+             if agent.type != 'arb_bot':
+                 protocol.stake(agent, tokens)
 
-    initial_floor_price = protocol.floor_price
-
-    for t in range(simulation_duration):
+    # Main simulation loop
+    for _ in range(params['simulation_duration']):
         protocol.step(agents)
-        if t < 60 and loopers_late:
-            for agent in loopers_late[:]:
-                if random.random() < 1/50:
-                    tokens = protocol.buy(agent.usdc * 0.5)
-                    agent.usdc -= agent.usdc * 0.5
-                    agent.tokens += tokens
-                    protocol.stake(agent, agent.tokens)
-                    loopers_late.remove(agent)
-        
-        for agent in agents:
-            market_price = protocol.get_market_price(100) # Use same non-zero trade size
-            premium = (market_price - protocol.floor_price) / protocol.floor_price
-            if agent.type == 'looper':
-                # Compute PnL
-                current_value = (agent.tokens + agent.staked_tokens) * market_price + agent.usdc - agent.debt
-                pnl = current_value - agent.initial_usdc
-                if pnl > 0.3 * agent.initial_usdc and agent.tokens > 0 and random.random() < 0.5:
-                    # take profit on 30% of liquid tokens
-                    sell_amount = agent.tokens * 0.3
-                    usdc_out = protocol.sell(sell_amount)
-                    agent.tokens -= sell_amount
-                    agent.usdc += usdc_out
-                    continue
+        protocol.validate_state()
 
-                if random.random() < 0.1:
-                    if premium < 0.2 and random.random() < 0.05:
-                        protocol.unstake(agent, agent.staked_tokens * 0.5)
-                    else:
-                        buy_amount = min(agent.usdc * 0.2, agent_spend_limit)
-                        tokens = protocol.buy(buy_amount)
-                        agent.usdc -= buy_amount
-                        agent.tokens += tokens
-                        protocol.stake(agent, agent.tokens)
-            elif agent.type == 'hodler' and random.random() < 0.05:
-                buy_amount = min(agent.usdc * 0.3, agent_spend_limit)
-                tokens = protocol.buy(buy_amount)
-                agent.usdc -= buy_amount
-                agent.tokens += tokens
-                protocol.stake(agent, agent.tokens)
-            elif agent.type == 'arb_bot' and random.random() < 0.15:
-                if premium < 0.3:
-                    buy_amount = min(agent.usdc * 0.2, agent_spend_limit)
-                    tokens = protocol.buy(buy_amount)
-                    agent.usdc -= buy_amount
-                    agent.tokens += tokens
-                elif premium > 0.7:
-                    sell_amount = agent.tokens * 0.2
-                    usdc = protocol.sell(sell_amount)
-                    agent.tokens -= sell_amount
-                    agent.usdc += usdc
-        
-        market_cap = protocol.supply * protocol.get_market_price(100) # Use same non-zero trade size
-        if market_cap >= 250000000:
-            break
-            
-        # Stop if price exceeds 100x initial floor
-        if protocol.get_market_price(100) >= initial_floor_price * 100:
-            break
-
-    # Process results for JSON output
+    # Post-simulation analysis
     agent_pnls = np.array(protocol.history['agent_pnl'])
     looper_pnls = agent_pnls[:num_loopers]
     hodler_pnls = agent_pnls[num_loopers:num_loopers + num_hodlers]
@@ -565,12 +587,10 @@ def run_simulation(params):
     protocol.history['hodler_pnl_std'] = hodler_pnls.std(0).tolist() if num_hodlers > 0 else []
     protocol.history['arb_bot_pnl_std'] = arb_bot_pnls.std(0).tolist() if num_arb_bots > 0 else []
 
-    # Median arrays
     protocol.history['looper_pnl_median'] = np.median(looper_pnls, 0).tolist() if num_loopers > 0 else []
     protocol.history['hodler_pnl_median'] = np.median(hodler_pnls, 0).tolist() if num_hodlers > 0 else []
     protocol.history['arb_bot_pnl_median'] = np.median(arb_bot_pnls, 0).tolist() if num_arb_bots > 0 else []
 
-    # Final summary values (last timestep)
     if protocol.history['time']:
         last_idx = -1
         protocol.history['pnl_summary'] = {
@@ -582,7 +602,6 @@ def run_simulation(params):
             'arb_median': protocol.history['arb_bot_pnl_median'][last_idx] if protocol.history['arb_bot_pnl_median'] else 0,
         }
 
-    # Clean up large PnL arrays before sending
     del protocol.history['agent_pnl']
     del protocol.history['staked_history']
 

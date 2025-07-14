@@ -30,11 +30,13 @@ def run():
         'num_hodlers': int(request.form.get('num_hodlers', 20)),
         'num_arb_bots': int(request.form.get('num_arb_bots', 10)),
         'simulation_duration': int(request.form.get('simulation_duration', 1440)),
-        'agent_spend_limit': float(request.form.get('agent_spend_limit', 200.0)),
-        'floor_tokens': int(request.form.get('floor_tokens', 10000)),
+        'initial_usdc_loopers': int(request.form.get('initial_usdc_loopers', 1000)),
+        'initial_usdc_hodlers': int(request.form.get('initial_usdc_hodlers', 500)),
+        'initial_usdc_arb_bots': int(request.form.get('initial_usdc_arb_bots', 5000)),
+        'floor_tokens': float(request.form.get('floor_tokens', 10000)),
         'initial_lf': float(request.form.get('initial_lf', 10000)),
-        'floor_fee_rate': float(request.form.get('floor_fee_rate', 0.55)),
-        'staker_fee_rate': float(request.form.get('staker_fee_rate', 0.4)),
+        'floor_fee_rate': float(request.form.get('floor_fee_rate', 55)) / 100,
+        'staker_fee_rate': float(request.form.get('staker_fee_rate', 40)) / 100,
         'dev_fee_rate': float(request.form.get('dev_fee_rate', 0.05)),
     }
     try:

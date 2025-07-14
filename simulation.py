@@ -447,8 +447,8 @@ class Protocol:
         self.history['staking_apr'].append(min(staking_apr, APR_CAP) if np.isfinite(staking_apr) else APR_CAP)
         
         for i, agent in enumerate(agents):
-            # Use the same base capital values defined above for PnL reference
-            initial_usdc = base_looper_cap if agent.type == 'looper' else base_hodler_cap if agent.type == 'hodler' else base_arb_bot_cap
+            # Use the agent's recorded starting capital
+            initial_usdc = agent.initial_usdc
             current_value = (agent.tokens + agent.staked_tokens) * market_price + agent.usdc - agent.debt
             pnl = current_value - initial_usdc
             self.history['agent_pnl'][i].append(pnl)

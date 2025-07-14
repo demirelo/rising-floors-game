@@ -30,7 +30,7 @@ def run():
         'num_hodlers': int(request.form.get('num_hodlers', 20)),
         'num_arb_bots': int(request.form.get('num_arb_bots', 10)),
         'simulation_duration': int(request.form.get('simulation_duration', 1440)),
-        'agent_spend_limit': float(request.form.get('agent_spend_limit', 200.0)),
+        'agent_spend_limit': float(request.form.get('agent_spend_limit', 2000.0)),
         'floor_tokens': int(request.form.get('floor_tokens', 10000)),
         'initial_lf': float(request.form.get('initial_lf', 10000)),
         'floor_fee_rate': float(request.form.get('floor_fee_rate', 0.55)),

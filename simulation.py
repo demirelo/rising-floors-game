@@ -118,63 +118,62 @@ class Protocol:
         
         tokens_bought_total = 0
         usdc_remaining = net_usdc
+        max_iterations = 1000  # Safety limit to prevent infinite loops
 
-        while usdc_remaining > 1e-6:
-            # Check if we need to create new tiers
-            all_tiers_full = True
+        iteration_count = 0
+        while usdc_remaining > 1e-6 and iteration_count < max_iterations:
+            iteration_count += 1
+            
+            # Check if all current tiers are full and we need more
+            need_new_tier = True
             for tier in self.tiers:
-                if tier.tokens < tier.capacity:
-                    all_tiers_full = False
+                # Use small epsilon for floating point comparison
+                if tier.tokens < tier.capacity - 1e-6:
+                    need_new_tier = False
                     break
             
-            # If all existing tiers are full, create new tiers dynamically
-            if all_tiers_full and usdc_remaining > 1e-6:
-                # Calculate the next tier price based on the last tier
+            # If all existing tiers are full, create ONE new tier
+            if need_new_tier:
                 last_tier_price = self.tiers[-1].price
                 next_tier_price = last_tier_price * 1.025
-                
-                # Create a new tier
                 new_tier = Tier(next_tier_price, self.tier_width, 0)
                 self.tiers.append(new_tier)
             
             # Process buying from available tiers
-            bought_from_current_iteration = False
+            usdc_before_iteration = usdc_remaining
             for tier in self.tiers:
                 if usdc_remaining <= 1e-6:
                     break
 
-                if tier.tokens < tier.capacity:
+                if tier.tokens < tier.capacity - 1e-6:
                     available_tokens = tier.capacity - tier.tokens
                     cost_to_fill = available_tokens * tier.price
                     
                     usdc_to_spend = min(usdc_remaining, cost_to_fill)
+                    if usdc_to_spend <= 1e-6:
+                        continue
+                        
                     usdc_remaining -= usdc_to_spend
-
-                    if tier.price <= 0: continue
                     tokens_to_buy = usdc_to_spend / tier.price
-                    
-                    current_floor_for_calc = self.floor_price
                     
                     tier.tokens += tokens_to_buy
                     self.supply += tokens_to_buy
                     self.s_f += tokens_to_buy
                     tokens_bought_total += tokens_to_buy
-                    bought_from_current_iteration = True
 
-                    floor_part = tokens_to_buy * current_floor_for_calc
+                    floor_part = tokens_to_buy * self.floor_price
                     self.treasury += floor_part
                     
-                    if tier.price > current_floor_for_calc:
-                        premium_part = tokens_to_buy * (tier.price - current_floor_for_calc)
+                    if tier.price > self.floor_price:
+                        premium_part = tokens_to_buy * (tier.price - self.floor_price)
                         tier.liquidity += premium_part
 
-                    # Update floor price. The previous "top-up" logic was flawed and has been removed.
+                    # Update floor price
                     self.floor_price = self.treasury / self.s_f if self.s_f > 0 else 0
                     self.tiers[0].price = self.floor_price
             
-            # Safety check to prevent infinite loops
-            if not bought_from_current_iteration and usdc_remaining > 1e-6:
-                # This shouldn't happen with the new logic, but it's a safety net
+            # Safety check: if we didn't spend any USDC in this iteration, break
+            if usdc_remaining >= usdc_before_iteration - 1e-9:
                 break
 
         self._update_current_tier_idx()
@@ -542,64 +541,32 @@ def run_simulation(params):
                     agent.usdc += usdc_out
                     continue
 
-                # More aggressive buying behavior based on momentum and premium
-                momentum_factor = 1.0
-                if len(protocol.history['market_price']) > 5:
-                    # Check recent price trend for momentum
-                    recent_prices = protocol.history['market_price'][-5:]
-                    if recent_prices[-1] > recent_prices[0]:  # Price is trending up
-                        momentum_factor = 2.0  # Double the buying probability
-                
-                base_buy_prob = 0.1 * momentum_factor
-                if premium < 0.2:
-                    base_buy_prob *= 1.5  # More aggressive when premium is low
-                
-                if random.random() < base_buy_prob:
+                if random.random() < 0.1:
                     if premium < 0.2 and random.random() < 0.05:
                         protocol.unstake(agent, agent.staked_tokens * 0.5)
                     else:
-                        buy_fraction = 0.3 if momentum_factor > 1 else 0.2  # Buy more during momentum
-                        buy_amount = min(agent.usdc * buy_fraction, agent_spend_limit)
+                        buy_amount = min(agent.usdc * 0.2, agent_spend_limit)
                         tokens = protocol.buy(buy_amount)
                         agent.usdc -= buy_amount
                         agent.tokens += tokens
                         protocol.stake(agent, agent.tokens)
-            elif agent.type == 'hodler':
-                # Hodlers buy more aggressively during price momentum
-                momentum_factor = 1.0
-                if len(protocol.history['market_price']) > 10:
-                    recent_prices = protocol.history['market_price'][-10:]
-                    if recent_prices[-1] > recent_prices[0] * 1.1:  # 10% price increase
-                        momentum_factor = 3.0  # Much more aggressive during uptrends
-                
-                base_buy_prob = 0.05 * momentum_factor
-                if random.random() < base_buy_prob:
-                    buy_fraction = 0.4 if momentum_factor > 1 else 0.3  # Buy more during momentum
-                    buy_amount = min(agent.usdc * buy_fraction, agent_spend_limit)
+            elif agent.type == 'hodler' and random.random() < 0.05:
+                buy_amount = min(agent.usdc * 0.3, agent_spend_limit)
+                tokens = protocol.buy(buy_amount)
+                agent.usdc -= buy_amount
+                agent.tokens += tokens
+                protocol.stake(agent, agent.tokens)
+            elif agent.type == 'arb_bot' and random.random() < 0.15:
+                if premium < 0.3:
+                    buy_amount = min(agent.usdc * 0.2, agent_spend_limit)
                     tokens = protocol.buy(buy_amount)
                     agent.usdc -= buy_amount
                     agent.tokens += tokens
-                    protocol.stake(agent, agent.tokens)
-            elif agent.type == 'arb_bot':
-                # Arb bots are more responsive to market conditions
-                base_prob = 0.15
-                if premium < 0.2:  # Low premium = good buy opportunity
-                    base_prob = 0.25
-                elif premium > 1.0:  # High premium = potential sell opportunity
-                    base_prob = 0.3
-                
-                if random.random() < base_prob:
-                    if premium < 0.3:
-                        buy_fraction = 0.3 if premium < 0.1 else 0.2  # More aggressive on very low premiums
-                        buy_amount = min(agent.usdc * buy_fraction, agent_spend_limit)
-                        tokens = protocol.buy(buy_amount)
-                        agent.usdc -= buy_amount
-                        agent.tokens += tokens
-                    elif premium > 0.7:
-                        sell_amount = agent.tokens * 0.2
-                        usdc = protocol.sell(sell_amount)
-                        agent.tokens -= sell_amount
-                        agent.usdc += usdc
+                elif premium > 0.7:
+                    sell_amount = agent.tokens * 0.2
+                    usdc = protocol.sell(sell_amount)
+                    agent.tokens -= sell_amount
+                    agent.usdc += usdc
         
         market_cap = protocol.supply * protocol.get_market_price(100) # Use same non-zero trade size
         if market_cap >= 250000000:

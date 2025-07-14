@@ -578,9 +578,8 @@ def run_simulation(params):
         if market_cap >= 10000000000:  # Increased to $10B to allow much higher prices
             break
             
-        # Stop if price exceeds 100x initial floor
-        if protocol.get_market_price(100) >= initial_floor_price * 100:
-            break
+        # Removed artificial price multiplier limit - let market dynamics decide
+        # Old code: if protocol.get_market_price(100) >= initial_floor_price * 100: break
 
     # Process results for JSON output
     agent_pnls = np.array(protocol.history['agent_pnl'])

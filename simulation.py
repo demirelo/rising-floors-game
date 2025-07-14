@@ -542,32 +542,64 @@ def run_simulation(params):
                     agent.usdc += usdc_out
                     continue
 
-                if random.random() < 0.1:
+                # More aggressive buying behavior based on momentum and premium
+                momentum_factor = 1.0
+                if len(protocol.history['market_price']) > 5:
+                    # Check recent price trend for momentum
+                    recent_prices = protocol.history['market_price'][-5:]
+                    if recent_prices[-1] > recent_prices[0]:  # Price is trending up
+                        momentum_factor = 2.0  # Double the buying probability
+                
+                base_buy_prob = 0.1 * momentum_factor
+                if premium < 0.2:
+                    base_buy_prob *= 1.5  # More aggressive when premium is low
+                
+                if random.random() < base_buy_prob:
                     if premium < 0.2 and random.random() < 0.05:
                         protocol.unstake(agent, agent.staked_tokens * 0.5)
                     else:
-                        buy_amount = min(agent.usdc * 0.2, agent_spend_limit)
+                        buy_fraction = 0.3 if momentum_factor > 1 else 0.2  # Buy more during momentum
+                        buy_amount = min(agent.usdc * buy_fraction, agent_spend_limit)
                         tokens = protocol.buy(buy_amount)
                         agent.usdc -= buy_amount
                         agent.tokens += tokens
                         protocol.stake(agent, agent.tokens)
-            elif agent.type == 'hodler' and random.random() < 0.05:
-                buy_amount = min(agent.usdc * 0.3, agent_spend_limit)
-                tokens = protocol.buy(buy_amount)
-                agent.usdc -= buy_amount
-                agent.tokens += tokens
-                protocol.stake(agent, agent.tokens)
-            elif agent.type == 'arb_bot' and random.random() < 0.15:
-                if premium < 0.3:
-                    buy_amount = min(agent.usdc * 0.2, agent_spend_limit)
+            elif agent.type == 'hodler':
+                # Hodlers buy more aggressively during price momentum
+                momentum_factor = 1.0
+                if len(protocol.history['market_price']) > 10:
+                    recent_prices = protocol.history['market_price'][-10:]
+                    if recent_prices[-1] > recent_prices[0] * 1.1:  # 10% price increase
+                        momentum_factor = 3.0  # Much more aggressive during uptrends
+                
+                base_buy_prob = 0.05 * momentum_factor
+                if random.random() < base_buy_prob:
+                    buy_fraction = 0.4 if momentum_factor > 1 else 0.3  # Buy more during momentum
+                    buy_amount = min(agent.usdc * buy_fraction, agent_spend_limit)
                     tokens = protocol.buy(buy_amount)
                     agent.usdc -= buy_amount
                     agent.tokens += tokens
-                elif premium > 0.7:
-                    sell_amount = agent.tokens * 0.2
-                    usdc = protocol.sell(sell_amount)
-                    agent.tokens -= sell_amount
-                    agent.usdc += usdc
+                    protocol.stake(agent, agent.tokens)
+            elif agent.type == 'arb_bot':
+                # Arb bots are more responsive to market conditions
+                base_prob = 0.15
+                if premium < 0.2:  # Low premium = good buy opportunity
+                    base_prob = 0.25
+                elif premium > 1.0:  # High premium = potential sell opportunity
+                    base_prob = 0.3
+                
+                if random.random() < base_prob:
+                    if premium < 0.3:
+                        buy_fraction = 0.3 if premium < 0.1 else 0.2  # More aggressive on very low premiums
+                        buy_amount = min(agent.usdc * buy_fraction, agent_spend_limit)
+                        tokens = protocol.buy(buy_amount)
+                        agent.usdc -= buy_amount
+                        agent.tokens += tokens
+                    elif premium > 0.7:
+                        sell_amount = agent.tokens * 0.2
+                        usdc = protocol.sell(sell_amount)
+                        agent.tokens -= sell_amount
+                        agent.usdc += usdc
         
         market_cap = protocol.supply * protocol.get_market_price(100) # Use same non-zero trade size
         if market_cap >= 250000000:

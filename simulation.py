@@ -533,7 +533,7 @@ def run_simulation(params):
                 # Compute PnL
                 current_value = (agent.tokens + agent.staked_tokens) * market_price + agent.usdc - agent.debt
                 pnl = current_value - agent.initial_usdc
-                if pnl > 0.3 * agent.initial_usdc and agent.tokens > 0 and random.random() < 0.5:
+                if pnl > 0.8 * agent.initial_usdc and agent.tokens > 0 and random.random() < 0.3:
                     # take profit on 30% of liquid tokens
                     sell_amount = agent.tokens * 0.3
                     usdc_out = protocol.sell(sell_amount)
@@ -562,14 +562,14 @@ def run_simulation(params):
                     tokens = protocol.buy(buy_amount)
                     agent.usdc -= buy_amount
                     agent.tokens += tokens
-                elif premium > 0.7:
+                elif premium > 2.0:
                     sell_amount = agent.tokens * 0.2
                     usdc = protocol.sell(sell_amount)
                     agent.tokens -= sell_amount
                     agent.usdc += usdc
         
         market_cap = protocol.supply * protocol.get_market_price(100) # Use same non-zero trade size
-        if market_cap >= 250000000:
+        if market_cap >= 10000000000:  # Increased to $10B to allow much higher prices
             break
             
         # Stop if price exceeds 100x initial floor

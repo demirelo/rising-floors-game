@@ -36,6 +36,10 @@ def run():
         'floor_fee_rate': float(request.form.get('floor_fee_rate', 0.55)),
         'staker_fee_rate': float(request.form.get('staker_fee_rate', 0.4)),
         'dev_fee_rate': float(request.form.get('dev_fee_rate', 0.05)),
+        # New optional params: starting USDC per agent type
+        'looper_usdc': float(request.form.get('looper_usdc', 1000)),
+        'hodler_usdc': float(request.form.get('hodler_usdc', 500)),
+        'arb_bot_usdc': float(request.form.get('arb_bot_usdc', 5000)),
     }
     try:
         results = run_simulation(params)

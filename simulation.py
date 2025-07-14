@@ -447,7 +447,8 @@ class Protocol:
         self.history['staking_apr'].append(min(staking_apr, APR_CAP) if np.isfinite(staking_apr) else APR_CAP)
         
         for i, agent in enumerate(agents):
-            initial_usdc = 1000 if agent.type == 'looper' else 500 if agent.type == 'hodler' else 5000
+            # Use the same base capital values defined above for PnL reference
+            initial_usdc = base_looper_cap if agent.type == 'looper' else base_hodler_cap if agent.type == 'hodler' else base_arb_bot_cap
             current_value = (agent.tokens + agent.staked_tokens) * market_price + agent.usdc - agent.debt
             pnl = current_value - initial_usdc
             self.history['agent_pnl'][i].append(pnl)
@@ -495,9 +496,14 @@ def run_simulation(params):
     simulation_duration = params['simulation_duration']
     agent_spend_limit = params['agent_spend_limit']
     
-    agents = ([Agent('looper', 1000) for _ in range(num_loopers)] +
-              [Agent('hodler', 500) for _ in range(num_hodlers)] +
-              [Agent('arb_bot', 5000) for _ in range(num_arb_bots)])
+    # Allow callers to specify starting capital for each agent type
+    base_looper_cap   = params.get('looper_usdc',  1000)
+    base_hodler_cap   = params.get('hodler_usdc',   500)
+    base_arb_bot_cap  = params.get('arb_bot_usdc', 5000)
+
+    agents = ([Agent('looper', base_looper_cap)   for _ in range(num_loopers)] +
+              [Agent('hodler', base_hodler_cap)   for _ in range(num_hodlers)] +
+              [Agent('arb_bot', base_arb_bot_cap) for _ in range(num_arb_bots)])
 
     # Adjust PnL history size based on total agents
     protocol.history['agent_pnl'] = [[] for _ in range(len(agents))]

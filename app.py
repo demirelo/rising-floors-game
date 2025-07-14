@@ -1,0 +1,43 @@
+from flask import Flask, render_template, request, jsonify
+from simulation import run_simulation, calculate_initial_bonding_curve
+import json
+
+app = Flask(__name__)
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/bonding-curve')
+def bonding_curve():
+    tier_width = int(request.args.get('tier_width', 10000))
+    curve_data = calculate_initial_bonding_curve(tier_width)
+    return jsonify(curve_data)
+
+@app.route('/run', methods=['POST'])
+def run():
+    params = {
+        'slope': float(request.form.get('slope', 2e-5)),
+        'tier_width': int(request.form.get('tier_width', 10000)),
+        'buy_fee': float(request.form.get('buy_fee', 0.02)),
+        'sell_fee': float(request.form.get('sell_fee', 0.035)),
+        'borrow_fee': float(request.form.get('borrow_fee', 0.015)),
+        'ltv': float(request.form.get('ltv', 0.99)),
+        'pulse_drain': float(request.form.get('pulse_drain', 0.04)),
+        'num_loopers': int(request.form.get('num_loopers', 20)),
+        'num_hodlers': int(request.form.get('num_hodlers', 20)),
+        'num_arb_bots': int(request.form.get('num_arb_bots', 10)),
+        'simulation_duration': int(request.form.get('simulation_duration', 1440)),
+        'agent_spend_limit': float(request.form.get('agent_spend_limit', 200.0)),
+    }
+    try:
+        results = run_simulation(params)
+        return jsonify(results)
+    except Exception as e:
+        # It's good practice to log the error
+        app.logger.error(f"An error occurred during simulation: {e}")
+        # Return a JSON response with an error message
+        return jsonify({'error': str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5001, debug=True) 

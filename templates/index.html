@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rising Floors Game</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .controls {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #495057;
+        }
+        input {
+            padding: 8px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .button-group {
+            text-align: center;
+            margin-top: 20px;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .chart-wrapper {
+            position: relative;
+            height: 500px;
+        }
+        .chart-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #495057;
+            text-align: center;
+        }
+        .axis-legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        .axis-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .axis-legend-color {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+        }
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #6c757d;
+        }
+        .status {
+            text-align: center;
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Rising Floors Game Simulation/h1>
+        </div>
+
+        <div class="controls">
+            <form id="simulationForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="slope">Slope:</label>
+                        <input type="number" id="slope" name="slope" value="0.00002" step="0.00001">
+                    </div>
+                    <div class="form-group">
+                        <label for="tier_width">Tier Width:</label>
+                        <input type="number" id="tier_width" name="tier_width" value="10000">
+                    </div>
+                    <div class="form-group">
+                        <label for="buy_fee">Buy Fee:</label>
+                        <input type="number" id="buy_fee" name="buy_fee" value="0.02" step="0.001">
+                    </div>
+                    <div class="form-group">
+                        <label for="sell_fee">Sell Fee:</label>
+                        <input type="number" id="sell_fee" name="sell_fee" value="0.035" step="0.001">
+                    </div>
+                    <div class="form-group">
+                        <label for="borrow_fee">Borrow Fee:</label>
+                        <input type="number" id="borrow_fee" name="borrow_fee" value="0.015" step="0.001">
+                    </div>
+                    <div class="form-group">
+                        <label for="ltv">LTV:</label>
+                        <input type="number" id="ltv" name="ltv" value="0.99" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="pulse_drain">Pulse Drain:</label>
+                        <input type="number" id="pulse_drain" name="pulse_drain" value="0.04" step="0.001">
+                    </div>
+                    <div class="form-group">
+                        <label for="num_loopers">Loopers:</label>
+                        <input type="number" id="num_loopers" name="num_loopers" value="20">
+                    </div>
+                    <div class="form-group">
+                        <label for="num_hodlers">Hodlers:</label>
+                        <input type="number" id="num_hodlers" name="num_hodlers" value="20">
+                    </div>
+                    <div class="form-group">
+                        <label for="num_arb_bots">Arb Bots:</label>
+                        <input type="number" id="num_arb_bots" name="num_arb_bots" value="10">
+                    </div>
+                    <div class="form-group">
+                        <label for="simulation_duration">Duration (minutes):</label>
+                        <input type="number" id="simulation_duration" name="simulation_duration" value="1440">
+                    </div>
+                    <div class="form-group">
+                        <label for="agent_spend_limit">Spend Limit:</label>
+                        <input type="number" id="agent_spend_limit" name="agent_spend_limit" value="200">
+                    </div>
+                </div>
+                <div class="button-group">
+                    <button type="submit" id="runBtn">Run Simulation</button>
+                    <button type="button" id="bondingCurveBtn">Show Bonding Curve</button>
+                </div>
+            </form>
+        </div>
+
+        <div id="statusDiv" class="status" style="display: none;"></div>
+
+        <!-- Dual Y-Axis Chart for Floor Price vs Staker Rewards -->
+        <div class="chart-container">
+            <div class="chart-title">Floor Price Performance vs Staker Rewards</div>
+            <div class="axis-legend">
+                <div class="axis-legend-item">
+                    <div class="axis-legend-color" style="background-color: #ff9500;"></div>
+                    <span><strong>Floor Price Gain (%)</strong></span>
+                </div>
+                <div class="axis-legend-item">
+                    <div class="axis-legend-color" style="background-color: #007bff;"></div>
+                    <span><strong>Staker Rewards (USDC)</strong> - Right Axis</span>
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="dualAxisChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Market Price vs Floor Price Chart -->
+        <div class="chart-container">
+            <div class="chart-title">Market Price vs Floor Price</div>
+            <div class="chart-wrapper">
+                <canvas id="priceChart"></canvas>
+            </div>
+        </div>
+
+        <!-- APR Chart -->
+        <div class="chart-container">
+            <div class="chart-title">APR Performance</div>
+            <div class="chart-wrapper">
+                <canvas id="aprChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Bonding Curve Chart -->
+        <div class="chart-container" id="bondingCurveContainer" style="display: none;">
+            <div class="chart-title">Initial Bonding Curve</div>
+            <div class="chart-wrapper">
+                <canvas id="bondingCurveChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let dualAxisChart, priceChart, aprChart, bondingCurveChart;
+
+        // Initialize empty charts
+        function initializeCharts() {
+            // Dual Y-Axis Chart
+            const dualCtx = document.getElementById('dualAxisChart').getContext('2d');
+            dualAxisChart = new Chart(dualCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Floor Price Gain (%)',
+                        data: [],
+                        borderColor: '#ff9500',
+                        backgroundColor: 'rgba(255, 149, 0, 0.1)',
+                        yAxisID: 'y',
+                        tension: 0.1,
+                        borderWidth: 3,
+                        fill: false
+                    }, {
+                        label: 'Staker Rewards (USDC)',
+                        data: [],
+                        borderColor: '#007bff',
+                        backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                        yAxisID: 'y1',
+                        tension: 0.1,
+                        borderWidth: 3,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Time (minutes)',
+                                font: { size: 14, weight: 'bold' }
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Floor Price Gain (%)',
+                                color: '#ff9500',
+                                font: { size: 14, weight: 'bold' }
+                            },
+                            ticks: {
+                                color: '#ff9500',
+                                callback: function(value) {
+                                    return value.toFixed(1) + '%';
+                                }
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Staker Rewards (USDC)',
+                                color: '#007bff',
+                                font: { size: 14, weight: 'bold' }
+                            },
+                            ticks: {
+                                color: '#007bff',
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false // We have our custom legend
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    if (context.datasetIndex === 0) {
+                                        return `Floor Price Gain: ${context.parsed.y.toFixed(2)}%`;
+                                    } else {
+                                        return `Staker Rewards: $${context.parsed.y.toLocaleString()}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Price Chart
+            const priceCtx = document.getElementById('priceChart').getContext('2d');
+            priceChart = new Chart(priceCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Floor Price',
+                        data: [],
+                        borderColor: '#ff9500',
+                        backgroundColor: 'rgba(255, 149, 0, 0.1)',
+                        tension: 0.1,
+                        borderWidth: 3
+                    }, {
+                        label: 'Market Price',
+                        data: [],
+                        borderColor: '#8e44ad',
+                        backgroundColor: 'rgba(142, 68, 173, 0.1)',
+                        tension: 0.1,
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time (minutes)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Price (USDC)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // APR Chart
+            const aprCtx = document.getElementById('aprChart').getContext('2d');
+            aprChart = new Chart(aprCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Floor APR (%)',
+                        data: [],
+                        borderColor: '#28a745',
+                        backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                        tension: 0.1,
+                        borderWidth: 3
+                    }, {
+                        label: 'Staking APR (%)',
+                        data: [],
+                        borderColor: '#17a2b8',
+                        backgroundColor: 'rgba(23, 162, 184, 0.1)',
+                        tension: 0.1,
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time (minutes)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'APR (%)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateDualAxisChart(data) {
+            if (!data.time || data.time.length === 0) return;
+            
+            // Calculate floor price gain percentage
+            const initialFloorPrice = data.floor_price[0];
+            const floorPriceGain = data.floor_price.map(price => 
+                ((price - initialFloorPrice) / initialFloorPrice) * 100
+            );
+
+            dualAxisChart.data.labels = data.time;
+            dualAxisChart.data.datasets[0].data = floorPriceGain;
+            dualAxisChart.data.datasets[1].data = data.staking_rewards_pool || 
+                Array(data.time.length).fill(0); // Fallback if no staking rewards data
+            dualAxisChart.update();
+        }
+
+        function updateCharts(data) {
+            // Update dual axis chart
+            updateDualAxisChart(data);
+
+            // Update price chart
+            priceChart.data.labels = data.time;
+            priceChart.data.datasets[0].data = data.floor_price;
+            priceChart.data.datasets[1].data = data.market_price;
+            priceChart.update();
+
+            // Update APR chart
+            aprChart.data.labels = data.time;
+            aprChart.data.datasets[0].data = data.floor_apr;
+            aprChart.data.datasets[1].data = data.staking_apr;
+            aprChart.update();
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('statusDiv');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+            statusDiv.style.display = 'block';
+        }
+
+        function hideStatus() {
+            document.getElementById('statusDiv').style.display = 'none';
+        }
+
+        // Event handlers
+        document.getElementById('simulationForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const runBtn = document.getElementById('runBtn');
+            runBtn.disabled = true;
+            runBtn.textContent = 'Running...';
+            hideStatus();
+
+            const formData = new FormData(this);
+
+            fetch('/run', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showStatus(`Error: ${data.error}`, 'error');
+                } else {
+                    updateCharts(data);
+                    showStatus('Simulation completed successfully!', 'success');
+                }
+            })
+            .catch(error => {
+                showStatus(`Error: ${error.message}`, 'error');
+            })
+            .finally(() => {
+                runBtn.disabled = false;
+                runBtn.textContent = 'Run Simulation';
+            });
+        });
+
+        document.getElementById('bondingCurveBtn').addEventListener('click', function() {
+            const tierWidth = document.getElementById('tier_width').value;
+            
+            fetch(`/bonding-curve?tier_width=${tierWidth}`)
+            .then(response => response.json())
+            .then(data => {
+                const container = document.getElementById('bondingCurveContainer');
+                container.style.display = 'block';
+                
+                if (bondingCurveChart) {
+                    bondingCurveChart.destroy();
+                }
+                
+                const ctx = document.getElementById('bondingCurveChart').getContext('2d');
+                bondingCurveChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        datasets: [{
+                            label: 'Ask Price',
+                            data: data.price.map((p, i) => ({x: data.supply[i], y: p})),
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            stepped: true,
+                            fill: false,
+                            pointRadius: 0,
+                            borderWidth: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Token Supply'
+                                }
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Price (USDC)'
+                                }
+                            }
+                        }
+                    }
+                });
+            })
+            .catch(error => {
+                showStatus(`Error loading bonding curve: ${error.message}`, 'error');
+            });
+        });
+
+        // Initialize charts when page loads
+        document.addEventListener('DOMContentLoaded', initializeCharts);
+    </script>
+</body>
+</html>

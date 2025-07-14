@@ -89,7 +89,7 @@
         }
         .chart-wrapper {
             position: relative;
-            height: 500px;
+            height: 350px;
         }
         .chart-title {
             font-size: 20px;
@@ -136,12 +136,28 @@
             color: #721c24;
             border: 1px solid #f5c6cb;
         }
+        .charts-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .chart-container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            flex: 1 1 calc(50% - 20px);
+        }
+        #bondingCurveContainer {
+            flex: 1 1 100%;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h1>Rising Floors Game Simulation/h1>
+            <h1>Rising Floors Game Simulation</h1>
         </div>
 
         <div class="controls">
@@ -176,15 +192,15 @@
                         <input type="number" id="pulse_drain" name="pulse_drain" value="0.04" step="0.001">
                     </div>
                     <div class="form-group">
-                        <label for="num_loopers">Loopers:</label>
+                        <label for="num_loopers" title="Loopers use leverage to buy more tokens; they may take profits and sell when up ~30%">Loopers:</label>
                         <input type="number" id="num_loopers" name="num_loopers" value="20">
                     </div>
                     <div class="form-group">
-                        <label for="num_hodlers">Hodlers:</label>
+                        <label for="num_hodlers" title="Hodlers buy and stake tokens, rarely selling.">Hodlers:</label>
                         <input type="number" id="num_hodlers" name="num_hodlers" value="20">
                     </div>
                     <div class="form-group">
-                        <label for="num_arb_bots">Arb Bots:</label>
+                        <label for="num_arb_bots" title="Arbitrage bots exploit premium discrepancies, buying low and selling high rapidly.">Arb Bots:</label>
                         <input type="number" id="num_arb_bots" name="num_arb_bots" value="10">
                     </div>
                     <div class="form-group">
@@ -195,6 +211,26 @@
                         <label for="agent_spend_limit">Spend Limit:</label>
                         <input type="number" id="agent_spend_limit" name="agent_spend_limit" value="200">
                     </div>
+                    <div class="form-group">
+                        <label for="floor_tokens">Floor Tokens:</label>
+                        <input type="number" id="floor_tokens" name="floor_tokens" value="10000">
+                    </div>
+                    <div class="form-group">
+                        <label for="initial_lf">Initial Treasury (L_f):</label>
+                        <input type="number" id="initial_lf" name="initial_lf" value="10000" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label for="floor_fee_rate">Floor Fee %:</label>
+                        <input type="number" id="floor_fee_rate" name="floor_fee_rate" value="55" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="staker_fee_rate">Staker Fee %:</label>
+                        <input type="number" id="staker_fee_rate" name="staker_fee_rate" value="40" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="dev_fee_rate">Dev Fee %:</label>
+                        <input type="number" id="dev_fee_rate" name="dev_fee_rate" value="5" step="1">
+                    </div>
                 </div>
                 <div class="button-group">
                     <button type="submit" id="runBtn">Run Simulation</button>
@@ -204,7 +240,9 @@
         </div>
 
         <div id="statusDiv" class="status" style="display: none;"></div>
+        <div id="pnlSummary" class="status" style="display:none;"></div>
 
+        <div class="charts-grid">
         <!-- Dual Y-Axis Chart for Floor Price vs Staker Rewards -->
         <div class="chart-container">
             <div class="chart-title">Floor Price Performance vs Staker Rewards</div>
@@ -215,7 +253,7 @@
                 </div>
                 <div class="axis-legend-item">
                     <div class="axis-legend-color" style="background-color: #007bff;"></div>
-                    <span><strong>Staker Rewards (USDC)</strong> - Right Axis</span>
+                    <span><strong>Staker Rewards (USDC)</strong></span>
                 </div>
             </div>
             <div class="chart-wrapper">
@@ -231,25 +269,26 @@
             </div>
         </div>
 
-        <!-- APR Chart -->
+        <!-- PNL Chart -->
         <div class="chart-container">
-            <div class="chart-title">APR Performance</div>
+            <div class="chart-title">PNL Performance</div>
             <div class="chart-wrapper">
-                <canvas id="aprChart"></canvas>
+                <canvas id="pnlChart"></canvas>
             </div>
         </div>
 
-        <!-- Bonding Curve Chart -->
-        <div class="chart-container" id="bondingCurveContainer" style="display: none;">
+        <!-- Bonding Curve Chart (shown first) -->
+        <div class="chart-container" id="bondingCurveContainer">
             <div class="chart-title">Initial Bonding Curve</div>
             <div class="chart-wrapper">
                 <canvas id="bondingCurveChart"></canvas>
             </div>
         </div>
+        </div>
     </div>
 
     <script>
-        let dualAxisChart, priceChart, aprChart, bondingCurveChart;
+        let dualAxisChart, priceChart, pnlChart, bondingCurveChart;
 
         // Initialize empty charts
         function initializeCharts() {
@@ -394,24 +433,31 @@
                 }
             });
 
-            // APR Chart
-            const aprCtx = document.getElementById('aprChart').getContext('2d');
-            aprChart = new Chart(aprCtx, {
+            // PNL Chart
+            const pnlCtx = document.getElementById('pnlChart').getContext('2d');
+            pnlChart = new Chart(pnlCtx, {
                 type: 'line',
                 data: {
                     labels: [],
                     datasets: [{
-                        label: 'Floor APR (%)',
+                        label: 'Looper PnL (USDC)',
                         data: [],
-                        borderColor: '#28a745',
-                        backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                        borderColor: '#36a2eb',
+                        backgroundColor: 'rgba(54,162,235,0.1)',
                         tension: 0.1,
                         borderWidth: 3
                     }, {
-                        label: 'Staking APR (%)',
+                        label: 'Hodler PnL (USDC)',
                         data: [],
-                        borderColor: '#17a2b8',
-                        backgroundColor: 'rgba(23, 162, 184, 0.1)',
+                        borderColor: '#4bc0c0',
+                        backgroundColor: 'rgba(75,192,192,0.1)',
+                        tension: 0.1,
+                        borderWidth: 3
+                    }, {
+                        label: 'Arb Bot PnL (USDC)',
+                        data: [],
+                        borderColor: '#ff6384',
+                        backgroundColor: 'rgba(255,99,132,0.1)',
                         tension: 0.1,
                         borderWidth: 3
                     }]
@@ -421,16 +467,10 @@
                     maintainAspectRatio: false,
                     scales: {
                         x: {
-                            title: {
-                                display: true,
-                                text: 'Time (minutes)'
-                            }
+                            title: { display: true, text: 'Time (minutes)' }
                         },
                         y: {
-                            title: {
-                                display: true,
-                                text: 'APR (%)'
-                            }
+                            title: { display: true, text: 'PnL (USDC)' }
                         }
                     }
                 }
@@ -463,11 +503,24 @@
             priceChart.data.datasets[1].data = data.market_price;
             priceChart.update();
 
-            // Update APR chart
-            aprChart.data.labels = data.time;
-            aprChart.data.datasets[0].data = data.floor_apr;
-            aprChart.data.datasets[1].data = data.staking_apr;
-            aprChart.update();
+            // Update PNL chart
+            pnlChart.data.labels = data.time;
+            pnlChart.data.datasets[0].data = data.looper_pnl_mean;
+            pnlChart.data.datasets[1].data = data.hodler_pnl_mean;
+            pnlChart.data.datasets[2].data = data.arb_bot_pnl_mean;
+            pnlChart.update();
+
+            // Summary PnL
+            if (data.pnl_summary) {
+                const s = data.pnl_summary;
+                const summaryText = `Looper Mean: $${s.looper_mean.toFixed(2)} | Median: $${s.looper_median.toFixed(2)}  | ` +
+                                    `Hodler Mean: $${s.hodler_mean.toFixed(2)} | Median: $${s.hodler_median.toFixed(2)}  | ` +
+                                    `Arb Mean: $${s.arb_mean.toFixed(2)} | Median: $${s.arb_median.toFixed(2)}`;
+                const sumDiv = document.getElementById('pnlSummary');
+                sumDiv.textContent = summaryText;
+                sumDiv.className = 'status success';
+                sumDiv.style.display = 'block';
+            }
         }
 
         function showStatus(message, type) {
@@ -489,6 +542,17 @@
             runBtn.disabled = true;
             runBtn.textContent = 'Running...';
             hideStatus();
+
+            // Validate fee split sums to 100
+            const floorFee = parseFloat(document.getElementById('floor_fee_rate').value);
+            const stakerFee = parseFloat(document.getElementById('staker_fee_rate').value);
+            const devFee = parseFloat(document.getElementById('dev_fee_rate').value);
+            if (Math.abs(floorFee + stakerFee + devFee - 100) > 0.01) {
+                showStatus('Fee split must sum to 100%', 'error');
+                runBtn.disabled = false;
+                runBtn.textContent = 'Run Simulation';
+                return;
+            }
 
             const formData = new FormData(this);
 
@@ -515,9 +579,14 @@
         });
 
         document.getElementById('bondingCurveBtn').addEventListener('click', function() {
+            loadBondingCurve();
+        });
+
+        function loadBondingCurve() {
             const tierWidth = document.getElementById('tier_width').value;
-            
-            fetch(`/bonding-curve?tier_width=${tierWidth}`)
+            const floorTokens = document.getElementById('floor_tokens').value;
+            const initialLf = document.getElementById('initial_lf').value;
+            fetch(`/bonding-curve?tier_width=${tierWidth}&floor_tokens=${floorTokens}&initial_lf=${initialLf}`)
             .then(response => response.json())
             .then(data => {
                 const container = document.getElementById('bondingCurveContainer');
@@ -547,6 +616,7 @@
                         maintainAspectRatio: false,
                         scales: {
                             x: {
+                                type: 'linear',
                                 title: {
                                     display: true,
                                     text: 'Token Supply'
@@ -565,10 +635,13 @@
             .catch(error => {
                 showStatus(`Error loading bonding curve: ${error.message}`, 'error');
             });
-        });
+        }
 
-        // Initialize charts when page loads
-        document.addEventListener('DOMContentLoaded', initializeCharts);
+        // Load bonding curve on page load
+        document.addEventListener('DOMContentLoaded', function(){
+            initializeCharts();
+            loadBondingCurve();
+        });
     </script>
 </body>
 </html>

@@ -309,9 +309,13 @@ class Protocol:
             usd_repaid = tokens_for_debt * self.floor_price
             agent.debt -= min(debt_to_repay, usd_repaid)
 
-        # 4. The remaining tokens become liquid
+        # 4. The remaining tokens should be sold back to the bonding curve
         liquid_tokens = tokens_to_unstake - tokens_for_debt
-        agent.tokens += liquid_tokens
+        if liquid_tokens > 0:
+            # Sell the liquid tokens back to the curve to unwind leverage
+            usdc_from_sale = self.sell(liquid_tokens)
+            # Give the player the USDC from the sale
+            agent.usdc += usdc_from_sale
 
         # 5. Update agent's total staked balance
         agent.staked_tokens -= tokens_to_unstake

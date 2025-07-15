@@ -417,16 +417,20 @@ def unstake_tokens():
     if token_amount <= 0 or token_amount > player['staked_tokens']:
         return jsonify({'error': 'Invalid amount'}), 400
     
-    # Create temporary agent for unstaking
-    temp_agent = Agent('player', 0)
-    temp_agent.staked_tokens = token_amount
+    # Create temporary agent for unstaking with player's current state
+    temp_agent = Agent('player', player['usdc'])
+    temp_agent.tokens = player['tokens']
+    temp_agent.staked_tokens = player['staked_tokens']
+    temp_agent.debt = player['debt']
     
-    # Execute unstake through protocol
+    # Execute unstake through protocol (this will sell liquid tokens and update agent)
     game_state['protocol'].unstake(temp_agent, token_amount)
     
-    # Update player balance
-    player['staked_tokens'] -= token_amount
-    player['tokens'] += token_amount
+    # Update player balances from the agent
+    player['usdc'] = temp_agent.usdc
+    player['tokens'] = temp_agent.tokens
+    player['staked_tokens'] = temp_agent.staked_tokens
+    player['debt'] = temp_agent.debt
     
     return jsonify({
         'success': True,

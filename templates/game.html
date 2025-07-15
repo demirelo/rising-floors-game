@@ -942,6 +942,10 @@
 
         // Start game updates
         function startGameUpdates() {
+            // Clear any existing interval
+            if (gameUpdateInterval) {
+                clearInterval(gameUpdateInterval);
+            }
             updateGameStatus();
             gameUpdateInterval = setInterval(updateGameStatus, 1000);
         }
@@ -960,9 +964,23 @@
                         return;
                     }
                     
-                    // Game ended
+                    // Only show game over if there are final rankings (game actually ended)
+                    if (data.final_rankings && data.final_rankings.length > 0) {
+                        clearInterval(gameUpdateInterval);
+                        showGameOver(data.final_rankings);
+                        return;
+                    }
+                    
+                    // No active game and no final rankings - show marketplace
                     clearInterval(gameUpdateInterval);
-                    showGameOver(data.final_rankings || []);
+                    document.getElementById('gameInterface').classList.add('hidden');
+                    document.getElementById('gameOverScreen').classList.add('hidden');
+                    document.getElementById('marketplaceSection').classList.remove('hidden');
+                    
+                    // Reset status bar
+                    document.getElementById('timer').textContent = '--:--';
+                    document.getElementById('playerCount').textContent = '0';
+                    document.getElementById('marketPrice').textContent = '0.00';
                     return;
                 }
 
@@ -1536,9 +1554,19 @@
 
         // Initialize page
         document.addEventListener('DOMContentLoaded', function() {
-            // Check if already in a game, otherwise show marketplace
-            updateGameStatus();
+            // Show marketplace by default
+            document.getElementById('marketplaceSection').classList.remove('hidden');
+            document.getElementById('gameInterface').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('createGameSection').classList.add('hidden');
+            
+            // Load marketplace and check for active games
             refreshMarketplace();
+            
+            // Only start game updates if we detect an active game
+            setTimeout(() => {
+                updateGameStatus();
+            }, 500); // Small delay to let marketplace load first
         });
     </script>
 </body>

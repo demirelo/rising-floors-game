@@ -219,6 +219,7 @@ def game_status():
     player_id = request.args.get('player_id') or session.get('player_id')
     
     if not game_state['active'] or not game_state['protocol']:
+        print(f"No active game for player {player_id}")
         return jsonify({
             'active': False,
             'message': 'No active game',
@@ -226,6 +227,7 @@ def game_status():
         })
     
     if player_id not in game_state['players']:
+        print(f"Player {player_id} not in active game. Active players: {list(game_state['players'].keys())}")
         return jsonify({
             'active': False,
             'message': 'Player not in game',
@@ -522,7 +524,9 @@ def join_marketplace_game():
         create_new_game(game_params['duration'], game_params['initial_usdc'], game_params)
         
         # Add all players to the active game
+        print(f"Starting game with {len(game_info['players_joined'])} players")
         for player in game_info['players_joined']:
+            print(f"Adding player {player['id']} ({player['name']}) to active game")
             game_state['players'][player['id']] = {
                 'name': player['name'],
                 'usdc': game_state['initial_usdc'],
@@ -534,6 +538,8 @@ def join_marketplace_game():
                 'final_pnl': 0,
                 'final_value': 0
             }
+        
+        print(f"Active game now has players: {list(game_state['players'].keys())}")
         
         # Remove game from marketplace
         del marketplace['available_games'][game_id]

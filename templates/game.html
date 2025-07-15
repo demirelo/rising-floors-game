@@ -998,6 +998,11 @@
             try {
                 const response = await fetch(`/game_status?player_id=${playerId}`);
                 const data = await response.json();
+                
+                // Debug logging for creators
+                if (data && !data.active && data.message) {
+                    console.log('Game status for player', playerId, ':', data.message);
+                }
 
                 if (!data.active) {
                     // Check if there's an active lobby
@@ -1027,21 +1032,27 @@
                     return;
                 } else {
                     // Game is active - ensure all players see the game interface
+                    console.log('Game is active for player', playerId, '- transitioning to game interface');
+                    
                     const marketplaceSection = document.getElementById('marketplaceSection');
                     const createGameSection = document.getElementById('createGameSection');
                     const gameInterface = document.getElementById('gameInterface');
                     
                     if (!marketplaceSection.classList.contains('hidden')) {
                         marketplaceSection.classList.add('hidden');
+                        console.log('Hidden marketplace section');
                     }
                     if (!createGameSection.classList.contains('hidden')) {
                         createGameSection.classList.add('hidden');
+                        console.log('Hidden create game section');
                     }
                     if (gameInterface.classList.contains('hidden')) {
                         gameInterface.classList.remove('hidden');
+                        console.log('Showing game interface');
                         // Initialize chart if game just became active
                         if (!priceChart) {
                             initChart();
+                            console.log('Initialized chart');
                         }
                     }
                 }
@@ -1410,6 +1421,7 @@
                     alert('Game created successfully! It\'s now available in the marketplace.');
                     showMarketplace();
                     // Start polling for game status to detect when the game starts
+                    console.log('Creator polling with player ID:', playerId);
                     startGameUpdates();
                 } else {
                     alert('Failed to create game: ' + result.message);
@@ -1429,6 +1441,16 @@
             try {
                 const response = await fetch('/get_marketplace');
                 const data = await response.json();
+                
+                // Check if our created game is no longer in marketplace (might have started)
+                const hadCreatedGame = document.querySelector('.creator-status');
+                const stillHasCreatedGame = data.available_games.some(g => g.creator === playerId);
+                
+                if (hadCreatedGame && !stillHasCreatedGame) {
+                    console.log('Created game no longer in marketplace - checking if game started');
+                    // Our game might have started, force a game status check
+                    setTimeout(updateGameStatus, 500);
+                }
                 
                 displayAvailableGames(data.available_games);
             } catch (error) {

@@ -360,6 +360,10 @@
             font-weight: 600;
         }
 
+        .game-status.creator-status {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        }
+
         .game-details {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1405,6 +1409,8 @@
                 if (result.success) {
                     alert('Game created successfully! It\'s now available in the marketplace.');
                     showMarketplace();
+                    // Start polling for game status to detect when the game starts
+                    startGameUpdates();
                 } else {
                     alert('Failed to create game: ' + result.message);
                 }
@@ -1445,10 +1451,15 @@
                 const gameCard = document.createElement('div');
                 gameCard.className = 'game-card';
                 
+                const isCreator = game.creator === playerId;
+                const statusText = isCreator ? 'Your Game - Waiting for Players' : 'Waiting for Players';
+                const buttonText = isCreator ? 'Waiting...' : (game.current_players >= game.params.max_players ? 'Full' : 'Join Game');
+                const buttonDisabled = isCreator || game.current_players >= game.params.max_players;
+                
                 gameCard.innerHTML = `
                     <div class="game-header">
-                        <div class="game-title">Game #${game.id} by ${game.creator_name}</div>
-                        <div class="game-status">Waiting for Players</div>
+                        <div class="game-title">Game #${game.id} by ${game.creator_name} ${isCreator ? '(You)' : ''}</div>
+                        <div class="game-status ${isCreator ? 'creator-status' : ''}">${statusText}</div>
                     </div>
                     <div class="game-details">
                         <div class="game-detail">
@@ -1477,8 +1488,8 @@
                         </div>
                     </div>
                     <div class="game-actions">
-                        <button class="btn btn-join" onclick="joinMarketplaceGame(${game.id})" ${game.current_players >= game.params.max_players ? 'disabled' : ''}>
-                            ${game.current_players >= game.params.max_players ? 'Full' : 'Join Game'}
+                        <button class="btn btn-join" onclick="joinMarketplaceGame(${game.id})" ${buttonDisabled ? 'disabled' : ''}>
+                            ${buttonText}
                         </button>
                     </div>
                 `;
@@ -1488,6 +1499,15 @@
         }
 
         async function joinMarketplaceGame(gameId) {
+            // Check if this is the creator's own game
+            const availableGames = await fetch('/get_marketplace').then(r => r.json());
+            const targetGame = availableGames.available_games.find(g => g.id === gameId);
+            
+            if (targetGame && targetGame.creator === playerId) {
+                alert('You are the creator of this game. Please wait for other players to join. The game will start automatically when enough players have joined.');
+                return;
+            }
+            
             const playerName = prompt('Enter your name:');
             if (!playerName) return;
             
@@ -1518,7 +1538,12 @@
                         refreshMarketplace(); // Refresh to show updated player count
                     }
                 } else {
-                    alert('Failed to join game: ' + result.error);
+                    if (result.error === 'Game not found') {
+                        alert('This game is no longer available. It may have already started or been cancelled.');
+                        refreshMarketplace();
+                    } else {
+                        alert('Failed to join game: ' + result.error);
+                    }
                 }
             } catch (error) {
                 alert('Error joining game: ' + error.message);

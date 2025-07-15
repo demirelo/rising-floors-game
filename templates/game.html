@@ -249,27 +249,27 @@
             color: rgba(255, 255, 255, 0.9);
         }
 
-        .lre-notification {
-            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-            color: white;
-            padding: 15px;
-            border-radius: 10px;
-            margin: 10px 0;
+        .lre-card.lre-flash {
+            background: linear-gradient(135deg, #27ae60 0%, #229954 100%) !important;
+            transition: background 0.3s ease;
+        }
+
+        .max-loop-warning {
+            background: rgba(52, 152, 219, 0.1);
+            border: 1px solid rgba(52, 152, 219, 0.3);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 15px;
             display: flex;
             align-items: center;
-            gap: 10px;
-            animation: pulseGlow 2s ease-in-out;
-            box-shadow: 0 4px 20px rgba(231, 76, 60, 0.3);
+            gap: 8px;
+            font-size: 0.9em;
+            color: #2980b9;
         }
 
-        @keyframes pulseGlow {
-            0%, 100% { box-shadow: 0 4px 20px rgba(231, 76, 60, 0.3); }
-            50% { box-shadow: 0 8px 30px rgba(231, 76, 60, 0.6); }
-        }
-
-        .lre-notification i {
-            font-size: 1.2em;
-            animation: heartbeat 1s ease-in-out infinite;
+        .max-loop-warning i {
+            color: #3498db;
+            flex-shrink: 0;
         }
 
         @keyframes heartbeat {
@@ -645,11 +645,7 @@
                         </div>
                     </div>
                     
-                    <!-- LRE Notification -->
-                    <div id="lreNotification" class="lre-notification hidden">
-                        <i class="fas fa-heartbeat"></i>
-                        <span>Liquidity Rebalancing Event (LRE) occurred!</span>
-                    </div>
+
                     
                     <div class="trading-controls">
                         <div class="trade-section">
@@ -676,6 +672,10 @@
                         
                         <div class="trade-section">
                             <div class="trade-title">Stake Tokens</div>
+                            <div class="max-loop-warning">
+                                <i class="fas fa-info-circle"></i>
+                                <span>Staking uses max looping (5x leverage) which increases buying pressure and may raise token price</span>
+                            </div>
                             <div class="input-group">
                                 <label>Token Amount</label>
                                 <input type="number" id="stakeAmount" placeholder="0.00" step="0.01">
@@ -745,6 +745,24 @@
         function generatePlayerId() {
             const id = 'player_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
             return id;
+        }
+
+        // Currency formatting helper
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(amount);
+        }
+
+        // Number formatting helper
+        function formatNumber(amount, decimals = 2) {
+            return new Intl.NumberFormat('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            }).format(amount);
         }
 
         // Initialize chart
@@ -890,26 +908,26 @@
             document.getElementById('playerCount').textContent = data.rankings.length;
 
             // Update market price
-            document.getElementById('marketPrice').textContent = data.protocol.market_price.toFixed(4);
-            document.getElementById('currentMarketPrice').textContent = data.protocol.market_price.toFixed(4);
+            document.getElementById('marketPrice').textContent = formatCurrency(data.protocol.market_price).replace('$', '');
+            document.getElementById('currentMarketPrice').textContent = formatCurrency(data.protocol.market_price).replace('$', '');
 
             // Update portfolio
-            document.getElementById('usdcBalance').textContent = data.player.usdc.toFixed(2);
-            document.getElementById('tokenBalance').textContent = data.player.tokens.toFixed(2);
-            document.getElementById('stakedBalance').textContent = data.player.staked_tokens.toFixed(2);
+            document.getElementById('usdcBalance').textContent = formatCurrency(data.player.usdc).replace('$', '');
+            document.getElementById('tokenBalance').textContent = formatNumber(data.player.tokens);
+            document.getElementById('stakedBalance').textContent = formatNumber(data.player.staked_tokens);
 
             // Update PnL
             const pnlElement = document.getElementById('pnlDisplay');
             const pnl = data.player.current_pnl;
             const pnlPercent = data.player.pnl_percentage;
-            pnlElement.textContent = `$${pnl.toFixed(2)} (${pnlPercent.toFixed(2)}%)`;
+            pnlElement.textContent = `${formatCurrency(pnl)} (${pnlPercent.toFixed(2)}%)`;
             pnlElement.className = `balance-value ${pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}`;
 
             // Update protocol info
-            document.getElementById('floorPrice').textContent = data.protocol.floor_price.toFixed(4);
-            document.getElementById('totalSupply').textContent = Math.floor(data.protocol.total_supply);
-            document.getElementById('floorAccumulation').textContent = data.protocol.floor_accumulation.toFixed(2);
-            document.getElementById('stakerAccumulation').textContent = data.protocol.staker_accumulation.toFixed(2);
+            document.getElementById('floorPrice').textContent = formatCurrency(data.protocol.floor_price).replace('$', '');
+            document.getElementById('totalSupply').textContent = formatNumber(Math.floor(data.protocol.total_supply), 0);
+            document.getElementById('floorAccumulation').textContent = formatCurrency(data.protocol.floor_accumulation).replace('$', '');
+            document.getElementById('stakerAccumulation').textContent = formatCurrency(data.protocol.staker_accumulation).replace('$', '');
             
             const premium = ((data.protocol.market_price - data.protocol.floor_price) / data.protocol.floor_price * 100);
             document.getElementById('premium').textContent = premium.toFixed(2) + '%';
@@ -947,7 +965,7 @@
                         <div class="player-name">${player.name}${player.is_you ? ' (You)' : ''}</div>
                     </div>
                     <div class="player-pnl ${player.pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}">
-                        $${player.pnl.toFixed(2)}
+                        ${formatCurrency(player.pnl)}
                     </div>
                 `;
                 
@@ -1103,7 +1121,7 @@
                         <div class="player-name">${player.name}</div>
                     </div>
                     <div class="player-pnl ${player.final_pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}">
-                        $${player.final_pnl.toFixed(2)}
+                        ${formatCurrency(player.final_pnl)}
                     </div>
                 `;
                 
@@ -1250,19 +1268,20 @@
         function checkLREEvent(protocolData) {
             // Check if LRE just occurred
             if (protocolData.last_lre_time > lastLRETime && lastLRETime > 0) {
-                showLRENotification();
+                flashLRECard();
             }
             lastLRETime = protocolData.last_lre_time;
         }
 
-        function showLRENotification() {
-            const notification = document.getElementById('lreNotification');
-            notification.classList.remove('hidden');
-            
-            // Auto-hide after 4 seconds
-            setTimeout(() => {
-                notification.classList.add('hidden');
-            }, 4000);
+        function flashLRECard() {
+            const lreCard = document.querySelector('.lre-card');
+            if (lreCard) {
+                lreCard.classList.add('lre-flash');
+                // Remove flash after 2 seconds
+                setTimeout(() => {
+                    lreCard.classList.remove('lre-flash');
+                }, 2000);
+            }
         }
 
         // Game Creation Settings Management

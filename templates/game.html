@@ -193,6 +193,27 @@
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
 
+        .input-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        details {
+            margin: 20px 0;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        details summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
         .btn {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
@@ -209,6 +230,14 @@
         .btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 8px 25px rgba(149, 165, 166, 0.3);
         }
 
         .btn:disabled {
@@ -407,8 +436,72 @@
             </div>
         </div>
 
+        <!-- Lobby Creation Section -->
+        <div class="join-section" id="lobbySection">
+            <h2>Create Custom Game</h2>
+            <p>Create a game with custom bonding curve parameters and wait for players to join!</p>
+            
+            <div class="join-form">
+                <div class="input-row">
+                    <div class="input-group">
+                        <label for="lobbyDuration">Game Duration (min)</label>
+                        <input type="number" id="lobbyDuration" value="30" min="5" max="120">
+                    </div>
+                    <div class="input-group">
+                        <label for="lobbyInitialUsdc">Starting Money ($)</label>
+                        <input type="number" id="lobbyInitialUsdc" value="1000" min="100" max="10000" step="100">
+                    </div>
+                    <div class="input-group">
+                        <label for="minPlayers">Min Players</label>
+                        <input type="number" id="minPlayers" value="2" min="2" max="10">
+                    </div>
+                </div>
+                
+                <details>
+                    <summary>Advanced Bonding Curve Parameters</summary>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label for="slope">Slope</label>
+                            <input type="number" id="slope" value="0.00002" step="0.00001" min="0.00001">
+                        </div>
+                        <div class="input-group">
+                            <label for="tierWidth">Tier Width</label>
+                            <input type="number" id="tierWidth" value="10000" min="1000" max="100000" step="1000">
+                        </div>
+                        <div class="input-group">
+                            <label for="buyFee">Buy Fee (%)</label>
+                            <input type="number" id="buyFee" value="2" min="0" max="10" step="0.1">
+                        </div>
+                    </div>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label for="sellFee">Sell Fee (%)</label>
+                            <input type="number" id="sellFee" value="3.5" min="0" max="10" step="0.1">
+                        </div>
+                        <div class="input-group">
+                            <label for="floorTokens">Floor Tokens</label>
+                            <input type="number" id="floorTokens" value="10000" min="1000" max="100000" step="1000">
+                        </div>
+                        <div class="input-group">
+                            <label for="initialLf">Initial Floor Value ($)</label>
+                            <input type="number" id="initialLf" value="10000" min="1000" max="100000" step="1000">
+                        </div>
+                    </div>
+                </details>
+                
+                <button class="btn" onclick="createLobby()">
+                    <span id="createLobbyBtnText">Create Lobby</span>
+                    <span class="loading hidden" id="createLobbyLoading"></span>
+                </button>
+                
+                <button class="btn btn-secondary" onclick="showJoinSection()" style="margin-top: 10px;">
+                    Or Join Existing Game
+                </button>
+            </div>
+        </div>
+
         <!-- Join Game Section -->
-        <div class="join-section" id="joinSection">
+        <div class="join-section hidden" id="joinSection">
             <h2>Join Game</h2>
             <p>Enter your name to join the current game or start a new one!</p>
             
@@ -428,6 +521,10 @@
                 <button class="btn" onclick="joinGame()">
                     <span id="joinBtnText">Join Game</span>
                     <span class="loading hidden" id="joinLoading"></span>
+                </button>
+                
+                <button class="btn btn-secondary" onclick="showLobbySection()" style="margin-top: 10px;">
+                    Back to Lobby Creation
                 </button>
             </div>
         </div>
@@ -485,6 +582,14 @@
                         <div class="info-card">
                             <div class="info-label">Total Supply</div>
                             <div class="info-value"><span id="totalSupply">0</span></div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-label">Floor Accumulation</div>
+                            <div class="info-value">$<span id="floorAccumulation">0.00</span></div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-label">Staker Pool</div>
+                            <div class="info-value">$<span id="stakerAccumulation">0.00</span></div>
                         </div>
                     </div>
                     
@@ -576,6 +681,13 @@
         let gameData = null;
         let priceChart = null;
         let gameUpdateInterval = null;
+        let playerId = generatePlayerId();
+
+        // Generate unique player ID for this tab/session
+        function generatePlayerId() {
+            const id = 'player_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            return id;
+        }
 
         // Initialize chart
         function initChart() {
@@ -630,7 +742,12 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ name, duration, initial_usdc: initialUsdc })
+                    body: JSON.stringify({ 
+                        name, 
+                        duration, 
+                        initial_usdc: initialUsdc,
+                        player_id: playerId 
+                    })
                 });
 
                 const result = await response.json();
@@ -662,10 +779,17 @@
         // Update game status
         async function updateGameStatus() {
             try {
-                const response = await fetch('/game_status');
+                const response = await fetch(`/game_status?player_id=${playerId}`);
                 const data = await response.json();
 
                 if (!data.active) {
+                    // Check if there's an active lobby
+                    if (data.lobby && data.lobby.active) {
+                        // Update lobby status
+                        updateLobbyStatus(data.lobby);
+                        return;
+                    }
+                    
                     // Game ended
                     clearInterval(gameUpdateInterval);
                     showGameOver(data.final_rankings || []);
@@ -709,6 +833,8 @@
             // Update protocol info
             document.getElementById('floorPrice').textContent = data.protocol.floor_price.toFixed(4);
             document.getElementById('totalSupply').textContent = Math.floor(data.protocol.total_supply);
+            document.getElementById('floorAccumulation').textContent = data.protocol.floor_accumulation.toFixed(2);
+            document.getElementById('stakerAccumulation').textContent = data.protocol.staker_accumulation.toFixed(2);
             
             const premium = ((data.protocol.market_price - data.protocol.floor_price) / data.protocol.floor_price * 100);
             document.getElementById('premium').textContent = premium.toFixed(2) + '%';
@@ -777,7 +903,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -805,7 +931,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -832,7 +958,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -859,7 +985,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -921,6 +1047,98 @@
                 }
             } catch (error) {
                 alert('Error starting new game: ' + error.message);
+            }
+        }
+
+        // Lobby and game creation functions
+        function showJoinSection() {
+            document.getElementById('lobbySection').classList.add('hidden');
+            document.getElementById('joinSection').classList.remove('hidden');
+        }
+
+        function showLobbySection() {
+            document.getElementById('joinSection').classList.add('hidden');
+            document.getElementById('lobbySection').classList.remove('hidden');
+        }
+
+        async function createLobby() {
+            document.getElementById('createLobbyBtnText').textContent = 'Creating...';
+            document.getElementById('createLobbyLoading').classList.remove('hidden');
+
+            try {
+                const lobbyParams = {
+                    duration: parseInt(document.getElementById('lobbyDuration').value),
+                    initial_usdc: parseInt(document.getElementById('lobbyInitialUsdc').value),
+                    min_players: parseInt(document.getElementById('minPlayers').value),
+                    slope: parseFloat(document.getElementById('slope').value),
+                    tier_width: parseInt(document.getElementById('tierWidth').value),
+                    buy_fee: parseFloat(document.getElementById('buyFee').value) / 100,
+                    sell_fee: parseFloat(document.getElementById('sellFee').value) / 100,
+                    floor_tokens: parseInt(document.getElementById('floorTokens').value),
+                    initial_lf: parseInt(document.getElementById('initialLf').value),
+                    player_id: playerId
+                };
+
+                const response = await fetch('/create_lobby', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(lobbyParams)
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    document.getElementById('lobbySection').classList.add('hidden');
+                    showLobbyWaiting();
+                    startGameUpdates();
+                } else {
+                    alert('Failed to create lobby: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error creating lobby: ' + error.message);
+            }
+
+            document.getElementById('createLobbyBtnText').textContent = 'Create Lobby';
+            document.getElementById('createLobbyLoading').classList.add('hidden');
+        }
+
+        function showLobbyWaiting() {
+            // Show lobby waiting interface
+            const waitingDiv = document.createElement('div');
+            waitingDiv.id = 'lobbyWaiting';
+            waitingDiv.className = 'join-section';
+            waitingDiv.innerHTML = `
+                <h2>Waiting for Players...</h2>
+                <p>Your lobby has been created! Waiting for more players to join.</p>
+                <div id="lobbyStatus">
+                    <div class="info-card">
+                        <div class="info-label">Players Joined</div>
+                        <div class="info-value"><span id="lobbyPlayerCount">1</span> / <span id="lobbyMinPlayers">2</span></div>
+                    </div>
+                </div>
+                <p>Share this page with other players so they can join your game!</p>
+            `;
+            document.body.appendChild(waitingDiv);
+        }
+
+        function updateLobbyStatus(lobbyData) {
+            // Update lobby player count
+            const playerCountEl = document.getElementById('lobbyPlayerCount');
+            const minPlayersEl = document.getElementById('lobbyMinPlayers');
+            
+            if (playerCountEl) {
+                playerCountEl.textContent = lobbyData.current_players;
+            }
+            if (minPlayersEl) {
+                minPlayersEl.textContent = lobbyData.min_players;
+            }
+            
+            // Check if we need to show lobby waiting interface
+            const lobbyWaiting = document.getElementById('lobbyWaiting');
+            if (!lobbyWaiting && lobbyData.active) {
+                showLobbyWaiting();
             }
         }
 

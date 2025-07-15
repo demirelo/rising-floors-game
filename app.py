@@ -16,7 +16,15 @@ game_state = {
     'duration': 30 * 60,  # 30 minutes default
     'protocol': None,
     'players': {},  # {player_id: player_data}
-    'game_history': []
+    'game_history': [],
+    'lobby': {
+        'active': False,
+        'creator': None,
+        'game_params': {},
+        'min_players': 2,
+        'current_players': 0,
+        'players_joined': []
+    }
 }
 
 # Game update thread
@@ -65,23 +73,26 @@ def end_game():
     # Store final rankings
     game_state['final_rankings'] = rankings
 
-def create_new_game(duration_minutes=30, initial_usdc=1000):
+def create_new_game(duration_minutes=30, initial_usdc=1000, custom_params=None):
     """Create a new game instance"""
     # Default protocol parameters for a balanced game
-    params = {
-        'slope': 2e-5,
-        'tier_width': 10000,
-        'buy_fee': 0.02,
-        'sell_fee': 0.035,
-        'borrow_fee': 0.015,
-        'ltv': 0.99,
-        'pulse_drain': 0.04,
-        'floor_tokens': 10000,
-        'initial_lf': 10000,
-        'floor_fee_rate': 0.55,
-        'staker_fee_rate': 0.4,
-        'dev_fee_rate': 0.05,
-    }
+    if custom_params:
+        params = custom_params.copy()
+    else:
+        params = {
+            'slope': 2e-5,
+            'tier_width': 10000,
+            'buy_fee': 0.02,
+            'sell_fee': 0.035,
+            'borrow_fee': 0.015,
+            'ltv': 0.99,
+            'pulse_drain': 0.04,
+            'floor_tokens': 10000,
+            'initial_lf': 10000,
+            'floor_fee_rate': 0.55,
+            'staker_fee_rate': 0.4,
+            'dev_fee_rate': 0.05,
+        }
     
     game_state['protocol'] = Protocol(params)
     game_state['players'] = {}
@@ -102,28 +113,65 @@ def join_game():
     data = request.get_json()
     player_name = data.get('name', f'Player{len(game_state["players"]) + 1}')
     
-    # Create player ID
-    player_id = str(uuid.uuid4())
-    session['player_id'] = player_id
+    # Get player ID from client or create new one
+    player_id = data.get('player_id') or str(uuid.uuid4())
     
-    # If no active game, create one
-    if not game_state['active']:
-        duration = data.get('duration', 30)  # Default 30 minutes
-        initial_usdc = data.get('initial_usdc', 1000)  # Default $1000
-        create_new_game(duration, initial_usdc)
-    
-    # Add player to game
-    game_state['players'][player_id] = {
-        'name': player_name,
-        'usdc': game_state['initial_usdc'],
-        'initial_usdc': game_state['initial_usdc'],
-        'tokens': 0.0,
-        'staked_tokens': 0.0,
-        'debt': 0.0,
-        'join_time': time.time(),
-        'final_pnl': 0,
-        'final_value': 0
-    }
+    # Check if there's an active lobby
+    if game_state['lobby']['active']:
+        # Add player to lobby
+        if player_id not in game_state['lobby']['players_joined']:
+            game_state['lobby']['players_joined'].append({
+                'id': player_id,
+                'name': player_name,
+                'join_time': time.time()
+            })
+            game_state['lobby']['current_players'] = len(game_state['lobby']['players_joined'])
+        
+        # Check if we have enough players to start
+        if game_state['lobby']['current_players'] >= game_state['lobby']['min_players']:
+            # Start the game with lobby parameters
+            lobby_params = game_state['lobby']['game_params']
+            create_new_game(
+                lobby_params['duration'], 
+                lobby_params['initial_usdc'],
+                lobby_params  # Pass all the custom parameters
+            )
+            
+            # Add all lobby players to the game
+            for lobby_player in game_state['lobby']['players_joined']:
+                game_state['players'][lobby_player['id']] = {
+                    'name': lobby_player['name'],
+                    'usdc': game_state['initial_usdc'],
+                    'initial_usdc': game_state['initial_usdc'],
+                    'tokens': 0.0,
+                    'staked_tokens': 0.0,
+                    'debt': 0.0,
+                    'join_time': lobby_player['join_time'],
+                    'final_pnl': 0,
+                    'final_value': 0
+                }
+            
+            # Deactivate lobby
+            game_state['lobby']['active'] = False
+    else:
+        # If no active game and no lobby, create one
+        if not game_state['active']:
+            duration = data.get('duration', 30)  # Default 30 minutes
+            initial_usdc = data.get('initial_usdc', 1000)  # Default $1000
+            create_new_game(duration, initial_usdc)
+        
+        # Add player to game
+        game_state['players'][player_id] = {
+            'name': player_name,
+            'usdc': game_state['initial_usdc'],
+            'initial_usdc': game_state['initial_usdc'],
+            'tokens': 0.0,
+            'staked_tokens': 0.0,
+            'debt': 0.0,
+            'join_time': time.time(),
+            'final_pnl': 0,
+            'final_value': 0
+        }
     
     return jsonify({
         'success': True,
@@ -135,17 +183,21 @@ def join_game():
 @app.route('/game_status')
 def game_status():
     """Get current game status"""
+    # Accept player_id from query parameter or fallback to session
+    player_id = request.args.get('player_id') or session.get('player_id')
+    
     if not game_state['active'] or not game_state['protocol']:
         return jsonify({
             'active': False,
-            'message': 'No active game'
+            'message': 'No active game',
+            'lobby': game_state.get('lobby', {})
         })
     
-    player_id = session.get('player_id')
     if player_id not in game_state['players']:
         return jsonify({
             'active': False,
-            'message': 'Player not in game'
+            'message': 'Player not in game',
+            'lobby': game_state.get('lobby', {})
         })
     
     elapsed = time.time() - game_state['start_time']
@@ -179,7 +231,10 @@ def game_status():
             'market_price': market_price,
             'total_supply': game_state['protocol'].supply,
             'treasury': game_state['protocol'].treasury,
-            'staked_total': game_state['protocol'].staked_total
+            'staked_total': game_state['protocol'].staked_total,
+            'staking_rewards_pool': game_state['protocol'].staking_rewards_pool,
+            'floor_accumulation': game_state['protocol'].treasury,  # Money backing the floor
+            'staker_accumulation': game_state['protocol'].staking_rewards_pool  # Money for stakers
         },
         'player': {
             'usdc': player['usdc'],
@@ -201,11 +256,11 @@ def buy_tokens():
     if not game_state['active'] or not game_state['protocol']:
         return jsonify({'error': 'No active game'}), 400
     
-    player_id = session.get('player_id')
+    data = request.get_json()
+    player_id = data.get('player_id') or session.get('player_id')
     if player_id not in game_state['players']:
         return jsonify({'error': 'Player not in game'}), 400
     
-    data = request.get_json()
     usdc_amount = float(data.get('amount', 0))
     
     player = game_state['players'][player_id]
@@ -233,11 +288,11 @@ def sell_tokens():
     if not game_state['active'] or not game_state['protocol']:
         return jsonify({'error': 'No active game'}), 400
     
-    player_id = session.get('player_id')
+    data = request.get_json()
+    player_id = data.get('player_id') or session.get('player_id')
     if player_id not in game_state['players']:
         return jsonify({'error': 'Player not in game'}), 400
     
-    data = request.get_json()
     token_amount = float(data.get('amount', 0))
     
     player = game_state['players'][player_id]
@@ -265,11 +320,11 @@ def stake_tokens():
     if not game_state['active'] or not game_state['protocol']:
         return jsonify({'error': 'No active game'}), 400
     
-    player_id = session.get('player_id')
+    data = request.get_json()
+    player_id = data.get('player_id') or session.get('player_id')
     if player_id not in game_state['players']:
         return jsonify({'error': 'Player not in game'}), 400
     
-    data = request.get_json()
     token_amount = float(data.get('amount', 0))
     
     player = game_state['players'][player_id]
@@ -301,11 +356,11 @@ def unstake_tokens():
     if not game_state['active'] or not game_state['protocol']:
         return jsonify({'error': 'No active game'}), 400
     
-    player_id = session.get('player_id')
+    data = request.get_json()
+    player_id = data.get('player_id') or session.get('player_id')
     if player_id not in game_state['players']:
         return jsonify({'error': 'Player not in game'}), 400
     
-    data = request.get_json()
     token_amount = float(data.get('amount', 0))
     
     player = game_state['players'][player_id]
@@ -329,6 +384,50 @@ def unstake_tokens():
         'unstaked_amount': token_amount,
         'new_token_balance': player['tokens'],
         'new_staked_balance': player['staked_tokens']
+    })
+
+@app.route('/create_lobby', methods=['POST'])
+def create_lobby():
+    """Create a new game lobby with custom parameters"""
+    data = request.get_json()
+    
+    # Game parameters
+    game_params = {
+        'duration': data.get('duration', 30),
+        'initial_usdc': data.get('initial_usdc', 1000),
+        'min_players': data.get('min_players', 2),
+        'slope': data.get('slope', 2e-5),
+        'tier_width': data.get('tier_width', 10000),
+        'buy_fee': data.get('buy_fee', 0.02),
+        'sell_fee': data.get('sell_fee', 0.035),
+        'borrow_fee': data.get('borrow_fee', 0.015),
+        'ltv': data.get('ltv', 0.99),
+        'pulse_drain': data.get('pulse_drain', 0.04),
+        'floor_tokens': data.get('floor_tokens', 10000),
+        'initial_lf': data.get('initial_lf', 10000),
+        'floor_fee_rate': data.get('floor_fee_rate', 0.55),
+        'staker_fee_rate': data.get('staker_fee_rate', 0.4),
+        'dev_fee_rate': data.get('dev_fee_rate', 0.05)
+    }
+    
+    player_id = data.get('player_id') or str(uuid.uuid4())
+    
+    # Reset any existing lobby/game
+    game_state['lobby'] = {
+        'active': True,
+        'creator': player_id,
+        'game_params': game_params,
+        'min_players': game_params['min_players'],
+        'current_players': 0,
+        'players_joined': []
+    }
+    game_state['active'] = False
+    game_state['players'] = {}
+    
+    return jsonify({
+        'success': True,
+        'lobby_id': player_id,
+        'message': 'Lobby created successfully'
     })
 
 @app.route('/start_new_game', methods=['POST'])

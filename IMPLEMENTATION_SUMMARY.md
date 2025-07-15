@@ -149,8 +149,38 @@ The application is now ready for testing and deployment with:
 - ✅ Independent multi-tab support
 - ✅ Robust error handling and validation
 
+### 7. **Final Polish & User Experience** ✅
+
+**LRE Heartbeat Improvements**:
+- **Removed notification div**: No more popup notifications
+- **Green flash effect**: LRE countdown card flashes green when heartbeat occurs
+- **Clean visual feedback**: Momentary color change instead of intrusive notifications
+
+**Currency Formatting**:
+- **Proper $ formatting**: All money displays use `$1,234.56` format
+- **Consistent presentation**: USDC balances, PnL, floor prices, accumulations
+- **Leaderboard**: Formatted currency in both live and final rankings
+
+**Max Looping Transparency**:
+- **Clear warning**: Staking section explains max looping (5x leverage)
+- **Price impact notice**: Users informed that staking increases buying pressure
+- **Educational tooltip**: Explains why staking can raise token prices
+
+**Price Behavior Clarification**:
+- **LRE can increase price**: Through tier merging into floor
+- **Max looping increases price**: 5 iterations of borrowing→buying
+- **Expected behavior**: Both mechanisms can push prices up, not down
+
 ### Latest Updates
 - **Branch**: `cursor/test-game-creation-and-player-portfolio-display-1bf9`
-- **Latest Commit**: Fix game creation UI, add LRE heartbeat visibility, and clarify unrealized PnL display
+- **Latest Commit**: Fix LRE heartbeat UI, add currency formatting, and max looping warning
+
+## Market Price Analysis 📈
+
+**Why Market Price Increases After LRE/Staking**:
+1. **LRE Tier Merging**: When fully-minted tiers merge into floor, it can raise floor price
+2. **Max Looping**: Staking does 5 iterations of borrowing against collateral and buying tokens
+3. **Buying Pressure**: Both mechanisms create net buying pressure, pushing prices up
+4. **Working as Designed**: This is the intended behavior of the leverage mechanics
 
 All requested features have been successfully implemented and tested.

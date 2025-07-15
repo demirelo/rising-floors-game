@@ -165,6 +165,8 @@
             font-weight: 600;
             margin-bottom: 15px;
             color: #333;
+            display: flex;
+            align-items: center;
         }
 
         .input-group {
@@ -254,22 +256,55 @@
             transition: background 0.3s ease;
         }
 
-        .max-loop-warning {
-            background: rgba(52, 152, 219, 0.1);
-            border: 1px solid rgba(52, 152, 219, 0.3);
-            border-radius: 8px;
-            padding: 10px;
-            margin-bottom: 15px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+        .tooltip-container {
+            position: relative;
+            display: inline-block;
+            margin-left: 8px;
+        }
+
+        .info-icon {
+            color: #3498db;
+            cursor: help;
             font-size: 0.9em;
+        }
+
+        .info-icon:hover {
             color: #2980b9;
         }
 
-        .max-loop-warning i {
-            color: #3498db;
-            flex-shrink: 0;
+        .tooltip-text {
+            visibility: hidden;
+            width: 300px;
+            background: rgba(52, 152, 219, 0.95);
+            color: white;
+            text-align: center;
+            border-radius: 8px;
+            padding: 12px;
+            position: absolute;
+            z-index: 1000;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -150px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.85em;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: rgba(52, 152, 219, 0.95) transparent transparent transparent;
+        }
+
+        .tooltip-container:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
         }
 
         .marketplace-actions {
@@ -805,10 +840,14 @@
                         </div>
                         
                         <div class="trade-section">
-                            <div class="trade-title">Stake Tokens</div>
-                            <div class="max-loop-warning">
-                                <i class="fas fa-info-circle"></i>
-                                <span>Staking uses max looping (5x leverage) which increases buying pressure and may raise token price</span>
+                            <div class="trade-title">
+                                Stake Tokens
+                                <div class="tooltip-container">
+                                    <i class="fas fa-info-circle info-icon"></i>
+                                    <div class="tooltip-text">
+                                        Staking uses max looping (5x leverage) which increases buying pressure and may raise token price
+                                    </div>
+                                </div>
                             </div>
                             <div class="input-group">
                                 <label>Token Amount</label>
@@ -982,6 +1021,25 @@
                     document.getElementById('playerCount').textContent = '0';
                     document.getElementById('marketPrice').textContent = '0.00';
                     return;
+                } else {
+                    // Game is active - ensure all players see the game interface
+                    const marketplaceSection = document.getElementById('marketplaceSection');
+                    const createGameSection = document.getElementById('createGameSection');
+                    const gameInterface = document.getElementById('gameInterface');
+                    
+                    if (!marketplaceSection.classList.contains('hidden')) {
+                        marketplaceSection.classList.add('hidden');
+                    }
+                    if (!createGameSection.classList.contains('hidden')) {
+                        createGameSection.classList.add('hidden');
+                    }
+                    if (gameInterface.classList.contains('hidden')) {
+                        gameInterface.classList.remove('hidden');
+                        // Initialize chart if game just became active
+                        if (!priceChart) {
+                            initChart();
+                        }
+                    }
                 }
 
                 gameData = data;

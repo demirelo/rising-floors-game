@@ -202,24 +202,27 @@ class Protocol:
 
                 tier.tokens -= tokens_from_tier
                 self.supply -= tokens_from_tier
-                self.s_f -= tokens_from_tier
                 tokens_to_sell -= tokens_from_tier
                 
-                floor_part_value = tokens_from_tier * self.floor_price
-                paid_from_treasury = min(floor_part_value, self.treasury)
-                self.treasury -= paid_from_treasury
-                
-                premium_part_value = 0
-                if tier.price > self.floor_price:
-                    premium_part_value = tokens_from_tier * (tier.price - self.floor_price)
+                # For floor tier (tier 0), reduce from both s_f and treasury
+                if tier == self.tiers[0]:  # Floor tier
+                    self.s_f -= tokens_from_tier
+                    floor_part_value = tokens_from_tier * self.floor_price
+                    paid_from_treasury = min(floor_part_value, self.treasury)
+                    self.treasury -= paid_from_treasury
+                    
+                    usdc_paid_from_tier = paid_from_treasury
+                    total_floor_sold_value += paid_from_treasury
+                else:  # Premium tier
+                    # Premium tiers don't affect floor treasury
+                    premium_part_value = tokens_from_tier * tier.price
                     premium_part_value = min(premium_part_value, tier.liquidity)
                     tier.liquidity -= premium_part_value
+                    
+                    usdc_paid_from_tier = premium_part_value
+                    total_premium_sold_value += premium_part_value
 
-                usdc_paid_from_tier = paid_from_treasury + premium_part_value
                 gross_usdc_out += usdc_paid_from_tier
-                
-                total_floor_sold_value += paid_from_treasury
-                total_premium_sold_value += premium_part_value
         
         if gross_usdc_out > 0:
             total_fee = gross_usdc_out * (self.sell_fee + extra_fee)

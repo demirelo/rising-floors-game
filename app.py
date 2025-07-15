@@ -27,6 +27,12 @@ game_state = {
     }
 }
 
+# Marketplace for available games
+marketplace = {
+    'available_games': {},  # {game_id: game_info}
+    'next_game_id': 1
+}
+
 # Game update thread
 def update_game_loop():
     while True:
@@ -56,22 +62,48 @@ game_thread = threading.Thread(target=update_game_loop, daemon=True)
 game_thread.start()
 
 def end_game():
-    """End the current game and calculate final rankings"""
+    """End the current game and calculate final rankings with proper liquidation"""
     game_state['active'] = False
     
-    # Calculate final PnL for all players
-    market_price = game_state['protocol'].get_market_price(100)
+    # Step 1: Calculate total remaining liquidity in bonding curve
+    total_remaining_liquidity = game_state['protocol'].treasury
+    for tier in game_state['protocol'].tiers[1:]:  # Skip floor tier
+        total_remaining_liquidity += tier.liquidity
+    
+    # Step 2: Calculate total token holdings across all players
+    total_tokens = 0
+    for player in game_state['players'].values():
+        total_tokens += player['tokens'] + player['staked_tokens']
+    
+    # Step 3: Distribute remaining liquidity pro rata to token holders
+    liquidation_value_per_token = total_remaining_liquidity / total_tokens if total_tokens > 0 else 0
     
     for player_id, player in game_state['players'].items():
-        total_value = player['usdc'] + (player['tokens'] + player['staked_tokens']) * market_price - player['debt']
-        player['final_pnl'] = total_value - player['initial_usdc']
-        player['final_value'] = total_value
+        # Liquidate tokens at pro rata value
+        player_total_tokens = player['tokens'] + player['staked_tokens']
+        liquidation_payout = player_total_tokens * liquidation_value_per_token
+        
+        # Calculate final realized value
+        final_usdc = player['usdc'] + liquidation_payout - player['debt']
+        player['final_realized_pnl'] = final_usdc - player['initial_usdc']
+        player['final_value'] = final_usdc
+        player['liquidation_payout'] = liquidation_payout
+        
+        # Also keep unrealized PnL for comparison
+        market_price = game_state['protocol'].get_market_price(100) if total_tokens > 0 else 0
+        unrealized_value = player['usdc'] + player_total_tokens * market_price - player['debt']
+        player['unrealized_pnl'] = unrealized_value - player['initial_usdc']
     
-    # Sort players by PnL
-    rankings = sorted(game_state['players'].items(), key=lambda x: x[1]['final_pnl'], reverse=True)
+    # Sort players by realized PnL
+    rankings = sorted(game_state['players'].items(), key=lambda x: x[1]['final_realized_pnl'], reverse=True)
     
-    # Store final rankings
+    # Store final rankings and liquidation info
     game_state['final_rankings'] = rankings
+    game_state['liquidation_info'] = {
+        'total_liquidity_distributed': total_remaining_liquidity,
+        'liquidation_value_per_token': liquidation_value_per_token,
+        'total_tokens': total_tokens
+    }
 
 def create_new_game(duration_minutes=30, initial_usdc=1000, custom_params=None):
     """Create a new game instance"""
@@ -251,7 +283,8 @@ def game_status():
         },
         'rankings': player_rankings,
         'history': game_state['game_history'][-100:],  # Last 100 data points
-        'final_rankings': game_state.get('final_rankings', [])
+        'final_rankings': game_state.get('final_rankings', []),
+        'liquidation_info': game_state.get('liquidation_info', {})
     })
 
 @app.route('/buy_tokens', methods=['POST'])
@@ -390,9 +423,136 @@ def unstake_tokens():
         'new_staked_balance': player['staked_tokens']
     })
 
+@app.route('/create_game_marketplace', methods=['POST'])
+def create_game_marketplace():
+    """Create a new game in the marketplace"""
+    data = request.get_json()
+    
+    # Game parameters
+    game_params = {
+        'duration': data.get('duration', 30),
+        'initial_usdc': data.get('initial_usdc', 1000),
+        'min_players': data.get('min_players', 2),
+        'max_players': data.get('max_players', 8),
+        'slope': data.get('slope', 2e-5),
+        'tier_width': data.get('tier_width', 10000),
+        'buy_fee': data.get('buy_fee', 0.02),
+        'sell_fee': data.get('sell_fee', 0.035),
+        'borrow_fee': data.get('borrow_fee', 0.015),
+        'ltv': data.get('ltv', 0.99),
+        'pulse_drain': data.get('pulse_drain', 0.04),
+        'floor_tokens': data.get('floor_tokens', 10000),
+        'initial_lf': data.get('initial_lf', 10000),
+        'floor_fee_rate': data.get('floor_fee_rate', 0.55),
+        'staker_fee_rate': data.get('staker_fee_rate', 0.4),
+        'dev_fee_rate': data.get('dev_fee_rate', 0.05)
+    }
+    
+    player_id = data.get('player_id') or str(uuid.uuid4())
+    creator_name = data.get('creator_name', 'Anonymous')
+    
+    # Create game in marketplace
+    game_id = marketplace['next_game_id']
+    marketplace['next_game_id'] += 1
+    
+    marketplace['available_games'][game_id] = {
+        'id': game_id,
+        'creator': player_id,
+        'creator_name': creator_name,
+        'params': game_params,
+        'players_joined': [{'id': player_id, 'name': creator_name}],
+        'current_players': 1,
+        'status': 'waiting',
+        'created_at': time.time()
+    }
+    
+    return jsonify({
+        'success': True,
+        'game_id': game_id,
+        'message': 'Game created in marketplace'
+    })
+
+@app.route('/get_marketplace', methods=['GET'])
+def get_marketplace():
+    """Get list of available games in marketplace"""
+    # Clean up old games (older than 1 hour)
+    current_time = time.time()
+    expired_games = []
+    for game_id, game_info in marketplace['available_games'].items():
+        if current_time - game_info['created_at'] > 3600:  # 1 hour
+            expired_games.append(game_id)
+    
+    for game_id in expired_games:
+        del marketplace['available_games'][game_id]
+    
+    return jsonify({
+        'available_games': list(marketplace['available_games'].values()),
+        'total_games': len(marketplace['available_games'])
+    })
+
+@app.route('/join_marketplace_game', methods=['POST'])
+def join_marketplace_game():
+    """Join a specific game from the marketplace"""
+    data = request.get_json()
+    game_id = int(data.get('game_id'))
+    player_id = data.get('player_id') or str(uuid.uuid4())
+    player_name = data.get('player_name', f'Player{game_id}')
+    
+    if game_id not in marketplace['available_games']:
+        return jsonify({'error': 'Game not found'}), 404
+    
+    game_info = marketplace['available_games'][game_id]
+    
+    # Check if game is full
+    if game_info['current_players'] >= game_info['params']['max_players']:
+        return jsonify({'error': 'Game is full'}), 400
+    
+    # Check if player already joined
+    if any(p['id'] == player_id for p in game_info['players_joined']):
+        return jsonify({'error': 'Already joined this game'}), 400
+    
+    # Add player to game
+    game_info['players_joined'].append({'id': player_id, 'name': player_name})
+    game_info['current_players'] += 1
+    
+    # Check if we have enough players to start
+    if game_info['current_players'] >= game_info['params']['min_players']:
+        # Start the game
+        game_params = game_info['params']
+        create_new_game(game_params['duration'], game_params['initial_usdc'], game_params)
+        
+        # Add all players to the active game
+        for player in game_info['players_joined']:
+            game_state['players'][player['id']] = {
+                'name': player['name'],
+                'usdc': game_state['initial_usdc'],
+                'initial_usdc': game_state['initial_usdc'],
+                'tokens': 0.0,
+                'staked_tokens': 0.0,
+                'debt': 0.0,
+                'join_time': time.time(),
+                'final_pnl': 0,
+                'final_value': 0
+            }
+        
+        # Remove game from marketplace
+        del marketplace['available_games'][game_id]
+        
+        return jsonify({
+            'success': True,
+            'game_started': True,
+            'message': 'Game started successfully'
+        })
+    else:
+        return jsonify({
+            'success': True,
+            'game_started': False,
+            'message': f'Joined game. Waiting for {game_info["params"]["min_players"] - game_info["current_players"]} more players.'
+        })
+
 @app.route('/create_lobby', methods=['POST'])
 def create_lobby():
-    """Create a new game lobby with custom parameters"""
+    """Create a new game lobby with custom parameters (legacy endpoint)"""
     data = request.get_json()
     
     # Game parameters

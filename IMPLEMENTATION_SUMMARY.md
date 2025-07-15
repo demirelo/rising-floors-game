@@ -121,13 +121,36 @@
 - **Before**: Flask session-based (shared across tabs)
 - **After**: Client-generated unique IDs (independent per tab)
 
+### 6. **Latest Improvements** ✅
+
+**Game Creation UI Fix**:
+- Players joining existing games no longer see game duration/money settings
+- Clean interface that adapts based on game state
+
+**LRE Heartbeat Visibility**:
+- **Countdown Timer**: Shows time until next Liquidity Rebalancing Event
+- **Color-coded Urgency**: Red (≤30s), Orange (≤60s), Red (default)
+- **Animated Notifications**: Pulsing heartbeat icon when LRE occurs
+- **Auto-hide**: Notifications disappear after 4 seconds
+
+**Leaderboard Clarification**:
+- Clearly labeled as "Leaderboard (Unrealized PnL)"
+- Confirmed it already shows correct unrealized PnL calculation
+
 ## Deployment Ready
 
 The application is now ready for testing and deployment with:
 - ✅ Fixed Portfolio sharing issue
 - ✅ Complete lobby system with custom parameters
 - ✅ Enhanced protocol information display
+- ✅ **LRE heartbeat visibility with countdown and notifications**
+- ✅ **Smart game creation UI that adapts to game state**
+- ✅ **Clear unrealized PnL labeling**
 - ✅ Independent multi-tab support
 - ✅ Robust error handling and validation
+
+### Latest Updates
+- **Branch**: `cursor/test-game-creation-and-player-portfolio-display-1bf9`
+- **Latest Commit**: Fix game creation UI, add LRE heartbeat visibility, and clarify unrealized PnL display
 
 All requested features have been successfully implemented and tested.

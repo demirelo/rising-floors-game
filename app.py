@@ -128,7 +128,7 @@ def create_new_game(duration_minutes=30, initial_usdc=1000, custom_params=None):
     
     game_state['protocol'] = Protocol(params)
     game_state['players'] = {}
-    game_state['active'] = True
+    game_state['active'] = False  # Keep inactive until players are added
     game_state['start_time'] = time.time()
     game_state['duration'] = duration_minutes * 60
     game_state['initial_usdc'] = initial_usdc
@@ -562,7 +562,10 @@ def join_marketplace_game():
             print(f"MARKETPLACE TO ACTIVE DEBUG: Successfully added player '{player['id']}' to game_state['players']")
         
         print(f"MARKETPLACE TO ACTIVE DEBUG: Final active game players: {list(game_state['players'].keys())}")
-        print(f"MARKETPLACE TO ACTIVE DEBUG: Game state active: {game_state['active']}")
+        
+        # NOW activate the game after all players are transferred
+        game_state['active'] = True
+        print(f"MARKETPLACE TO ACTIVE DEBUG: Game state activated: {game_state['active']}")
         
         # Remove game from marketplace
         del marketplace['available_games'][game_id]

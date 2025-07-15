@@ -218,6 +218,11 @@ def game_status():
     # Accept player_id from query parameter or fallback to session
     player_id = request.args.get('player_id') or session.get('player_id')
     
+    print(f"GAME_STATUS DEBUG: Checking status for player_id: '{player_id}'")
+    print(f"GAME_STATUS DEBUG: Game active: {game_state['active']}")
+    print(f"GAME_STATUS DEBUG: Protocol exists: {game_state['protocol'] is not None}")
+    print(f"GAME_STATUS DEBUG: All active players: {list(game_state.get('players', {}).keys())}")
+    
     if not game_state['active'] or not game_state['protocol']:
         print(f"No active game for player {player_id}")
         return jsonify({
@@ -227,7 +232,12 @@ def game_status():
         })
     
     if player_id not in game_state['players']:
-        print(f"Player {player_id} not in active game. Active players: {list(game_state['players'].keys())}")
+        print(f"PLAYER NOT FOUND DEBUG:")
+        print(f"  - Requested player_id: '{player_id}' (type: {type(player_id)})")
+        print(f"  - Active players: {list(game_state['players'].keys())}")
+        print(f"  - Player data: {game_state['players']}")
+        for active_id in game_state['players'].keys():
+            print(f"  - Comparing '{player_id}' == '{active_id}': {player_id == active_id}")
         return jsonify({
             'active': False,
             'message': 'Player not in game',
@@ -524,9 +534,11 @@ def join_marketplace_game():
         create_new_game(game_params['duration'], game_params['initial_usdc'], game_params)
         
         # Add all players to the active game
-        print(f"Starting game with {len(game_info['players_joined'])} players")
+        print(f"MARKETPLACE TO ACTIVE DEBUG: Starting game with {len(game_info['players_joined'])} players")
+        print(f"MARKETPLACE TO ACTIVE DEBUG: Players to transfer: {game_info['players_joined']}")
+        
         for player in game_info['players_joined']:
-            print(f"Adding player {player['id']} ({player['name']}) to active game")
+            print(f"MARKETPLACE TO ACTIVE DEBUG: Adding player '{player['id']}' (type: {type(player['id'])}) name: '{player['name']}' to active game")
             game_state['players'][player['id']] = {
                 'name': player['name'],
                 'usdc': game_state['initial_usdc'],
@@ -538,8 +550,10 @@ def join_marketplace_game():
                 'final_pnl': 0,
                 'final_value': 0
             }
+            print(f"MARKETPLACE TO ACTIVE DEBUG: Successfully added player '{player['id']}' to game_state['players']")
         
-        print(f"Active game now has players: {list(game_state['players'].keys())}")
+        print(f"MARKETPLACE TO ACTIVE DEBUG: Final active game players: {list(game_state['players'].keys())}")
+        print(f"MARKETPLACE TO ACTIVE DEBUG: Game state active: {game_state['active']}")
         
         # Remove game from marketplace
         del marketplace['available_games'][game_id]

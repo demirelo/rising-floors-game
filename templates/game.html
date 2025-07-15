@@ -996,12 +996,13 @@
         // Update game status
         async function updateGameStatus() {
             try {
+                console.log(`FRONTEND DEBUG: updateGameStatus called for player '${playerId}' (type: ${typeof playerId})`);
                 const response = await fetch(`/game_status?player_id=${playerId}`);
                 const data = await response.json();
                 
                 // Debug logging for creators
                 if (data && !data.active && data.message) {
-                    console.log('Game status for player', playerId, ':', data.message);
+                    console.log('FRONTEND DEBUG: Game status for player', playerId, ':', data.message);
                 }
 
                 if (!data.active) {
@@ -1407,6 +1408,9 @@
                     player_id: playerId
                 };
 
+                console.log(`FRONTEND DEBUG: Creating game with player_id: '${playerId}' (type: ${typeof playerId})`);
+                console.log('FRONTEND DEBUG: Full gameParams:', gameParams);
+
                 const response = await fetch('/create_game_marketplace', {
                     method: 'POST',
                     headers: {
@@ -1421,7 +1425,7 @@
                     alert('Game created successfully! It\'s now available in the marketplace.');
                     showMarketplace();
                     // Start polling for game status to detect when the game starts
-                    console.log('Creator polling with player ID:', playerId);
+                    console.log('FRONTEND DEBUG: Creator polling with player ID:', playerId);
                     startGameUpdates();
                 } else {
                     alert('Failed to create game: ' + result.message);

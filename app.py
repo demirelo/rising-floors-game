@@ -440,6 +440,8 @@ def create_game_marketplace():
     """Create a new game in the marketplace"""
     data = request.get_json()
     
+    print(f"CREATE_GAME_MARKETPLACE DEBUG: Received data: {data}")
+    
     # Game parameters
     game_params = {
         'duration': data.get('duration', 30),
@@ -463,6 +465,9 @@ def create_game_marketplace():
     player_id = data.get('player_id') or str(uuid.uuid4())
     creator_name = data.get('creator_name', 'Anonymous')
     
+    print(f"CREATE_GAME_MARKETPLACE DEBUG: Creator player_id: '{player_id}' (type: {type(player_id)})")
+    print(f"CREATE_GAME_MARKETPLACE DEBUG: Creator name: '{creator_name}'")
+    
     # Create game in marketplace
     game_id = marketplace['next_game_id']
     marketplace['next_game_id'] += 1
@@ -477,6 +482,8 @@ def create_game_marketplace():
         'status': 'waiting',
         'created_at': time.time()
     }
+    
+    print(f"CREATE_GAME_MARKETPLACE DEBUG: Added creator to marketplace game {game_id}")
     
     return jsonify({
         'success': True,
@@ -531,7 +538,9 @@ def join_marketplace_game():
     if game_info['current_players'] >= game_info['params']['min_players']:
         # Start the game
         game_params = game_info['params']
+        print(f"BEFORE CREATE_NEW_GAME: Current game_state players: {list(game_state.get('players', {}).keys())}")
         create_new_game(game_params['duration'], game_params['initial_usdc'], game_params)
+        print(f"AFTER CREATE_NEW_GAME: Game_state players cleared: {list(game_state.get('players', {}).keys())}")
         
         # Add all players to the active game
         print(f"MARKETPLACE TO ACTIVE DEBUG: Starting game with {len(game_info['players_joined'])} players")

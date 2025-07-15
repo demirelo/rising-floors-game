@@ -234,7 +234,11 @@ def game_status():
             'staked_total': game_state['protocol'].staked_total,
             'staking_rewards_pool': game_state['protocol'].staking_rewards_pool,
             'floor_accumulation': game_state['protocol'].treasury,  # Money backing the floor
-            'staker_accumulation': game_state['protocol'].staking_rewards_pool  # Money for stakers
+            'staker_accumulation': game_state['protocol'].staking_rewards_pool,  # Money for stakers
+            'current_time': game_state['protocol'].time,
+            'lre_interval': game_state['protocol'].lre_interval,
+            'time_until_lre': game_state['protocol'].lre_interval - (game_state['protocol'].time % game_state['protocol'].lre_interval),
+            'last_lre_time': (game_state['protocol'].time // game_state['protocol'].lre_interval) * game_state['protocol'].lre_interval
         },
         'player': {
             'usdc': player['usdc'],

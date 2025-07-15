@@ -240,6 +240,43 @@
             box-shadow: 0 8px 25px rgba(149, 165, 166, 0.3);
         }
 
+        .lre-card {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+        }
+
+        .lre-card .info-label {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .lre-notification {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: pulseGlow 2s ease-in-out;
+            box-shadow: 0 4px 20px rgba(231, 76, 60, 0.3);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 4px 20px rgba(231, 76, 60, 0.3); }
+            50% { box-shadow: 0 8px 30px rgba(231, 76, 60, 0.6); }
+        }
+
+        .lre-notification i {
+            font-size: 1.2em;
+            animation: heartbeat 1s ease-in-out infinite;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
         .btn:disabled {
             background: #95a5a6;
             cursor: not-allowed;
@@ -510,13 +547,24 @@
                     <label for="playerName">Player Name</label>
                     <input type="text" id="playerName" placeholder="Enter your name">
                 </div>
-                <div class="input-group">
-                    <label for="gameDuration">Game Duration (minutes)</label>
-                    <input type="number" id="gameDuration" value="30" min="5" max="120">
+                <!-- Game settings only shown when no active game/lobby exists -->
+                <div id="gameCreationSettings">
+                    <div class="input-group">
+                        <label for="gameDuration">Game Duration (minutes)</label>
+                        <input type="number" id="gameDuration" value="30" min="5" max="120">
+                    </div>
+                    <div class="input-group">
+                        <label for="initialUsdc">Starting Money ($)</label>
+                        <input type="number" id="initialUsdc" value="1000" min="100" max="10000" step="100">
+                    </div>
                 </div>
-                <div class="input-group">
-                    <label for="initialUsdc">Starting Money ($)</label>
-                    <input type="number" id="initialUsdc" value="1000" min="100" max="10000" step="100">
+                
+                <!-- Game info when joining existing game -->
+                <div id="gameJoinInfo" class="hidden">
+                    <div class="info-card">
+                        <div class="info-label">Game Status</div>
+                        <div class="info-value" id="gameStatusText">Waiting for players...</div>
+                    </div>
                 </div>
                 <button class="btn" onclick="joinGame()">
                     <span id="joinBtnText">Join Game</span>
@@ -591,6 +639,16 @@
                             <div class="info-label">Staker Pool</div>
                             <div class="info-value">$<span id="stakerAccumulation">0.00</span></div>
                         </div>
+                        <div class="info-card lre-card">
+                            <div class="info-label">Next LRE in</div>
+                            <div class="info-value"><span id="lreCountdown">--:--</span></div>
+                        </div>
+                    </div>
+                    
+                    <!-- LRE Notification -->
+                    <div id="lreNotification" class="lre-notification hidden">
+                        <i class="fas fa-heartbeat"></i>
+                        <span>Liquidity Rebalancing Event (LRE) occurred!</span>
                     </div>
                     
                     <div class="trading-controls">
@@ -656,7 +714,7 @@
                 <div class="game-panel">
                     <div class="panel-title">
                         <i class="fas fa-trophy"></i>
-                        Leaderboard
+                        Leaderboard (Unrealized PnL)
                     </div>
                     <div class="leaderboard" id="leaderboard">
                         <!-- Leaderboard items will be populated here -->
@@ -730,8 +788,10 @@
                 return;
             }
 
-            const duration = parseInt(document.getElementById('gameDuration').value);
-            const initialUsdc = parseInt(document.getElementById('initialUsdc').value);
+            // Only use duration/usdc if game creation settings are visible (no existing game)
+            const gameCreationSettings = document.getElementById('gameCreationSettings');
+            const duration = gameCreationSettings.classList.contains('hidden') ? 30 : parseInt(document.getElementById('gameDuration').value);
+            const initialUsdc = gameCreationSettings.classList.contains('hidden') ? 1000 : parseInt(document.getElementById('initialUsdc').value);
 
             document.getElementById('joinBtnText').textContent = 'Joining...';
             document.getElementById('joinLoading').classList.remove('hidden');
@@ -787,8 +847,13 @@
                     if (data.lobby && data.lobby.active) {
                         // Update lobby status
                         updateLobbyStatus(data.lobby);
+                        // Hide game creation settings since there's an active lobby
+                        updateJoinSectionForExistingGame();
                         return;
                     }
+                    
+                    // No active game or lobby - show creation settings
+                    updateJoinSectionForNewGame();
                     
                     // Game ended
                     clearInterval(gameUpdateInterval);
@@ -798,6 +863,16 @@
 
                 gameData = data;
                 updateUI(data);
+                
+                // Hide join sections when game is active
+                const lobbySection = document.getElementById('lobbySection');
+                const joinSection = document.getElementById('joinSection');
+                if (lobbySection && !lobbySection.classList.contains('hidden')) {
+                    lobbySection.classList.add('hidden');
+                }
+                if (joinSection && !joinSection.classList.contains('hidden')) {
+                    joinSection.classList.add('hidden');
+                }
             } catch (error) {
                 console.error('Error updating game status:', error);
             }
@@ -838,6 +913,12 @@
             
             const premium = ((data.protocol.market_price - data.protocol.floor_price) / data.protocol.floor_price * 100);
             document.getElementById('premium').textContent = premium.toFixed(2) + '%';
+
+            // Update LRE countdown
+            updateLRECountdown(data.protocol);
+
+            // Check for LRE event
+            checkLREEvent(data.protocol);
 
             // Update leaderboard
             updateLeaderboard(data.rankings);
@@ -1140,6 +1221,67 @@
             if (!lobbyWaiting && lobbyData.active) {
                 showLobbyWaiting();
             }
+        }
+
+        // LRE Management
+        let lastLRETime = 0;
+
+        function updateLRECountdown(protocolData) {
+            const countdownEl = document.getElementById('lreCountdown');
+            if (!countdownEl || !protocolData.time_until_lre) return;
+            
+            const timeUntilLRE = protocolData.time_until_lre;
+            const minutes = Math.floor(timeUntilLRE / 60);
+            const seconds = timeUntilLRE % 60;
+            
+            countdownEl.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            
+            // Color coding based on time remaining
+            const card = countdownEl.closest('.lre-card');
+            if (timeUntilLRE <= 30) {
+                card.style.background = 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)';
+            } else if (timeUntilLRE <= 60) {
+                card.style.background = 'linear-gradient(135deg, #f39c12 0%, #e67e22 100%)';
+            } else {
+                card.style.background = 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)';
+            }
+        }
+
+        function checkLREEvent(protocolData) {
+            // Check if LRE just occurred
+            if (protocolData.last_lre_time > lastLRETime && lastLRETime > 0) {
+                showLRENotification();
+            }
+            lastLRETime = protocolData.last_lre_time;
+        }
+
+        function showLRENotification() {
+            const notification = document.getElementById('lreNotification');
+            notification.classList.remove('hidden');
+            
+            // Auto-hide after 4 seconds
+            setTimeout(() => {
+                notification.classList.add('hidden');
+            }, 4000);
+        }
+
+        // Game Creation Settings Management
+        function updateJoinSectionForExistingGame() {
+            const gameCreationSettings = document.getElementById('gameCreationSettings');
+            const gameJoinInfo = document.getElementById('gameJoinInfo');
+            const gameStatusText = document.getElementById('gameStatusText');
+            
+            if (gameCreationSettings) gameCreationSettings.classList.add('hidden');
+            if (gameJoinInfo) gameJoinInfo.classList.remove('hidden');
+            if (gameStatusText) gameStatusText.textContent = 'Joining existing game...';
+        }
+
+        function updateJoinSectionForNewGame() {
+            const gameCreationSettings = document.getElementById('gameCreationSettings');
+            const gameJoinInfo = document.getElementById('gameJoinInfo');
+            
+            if (gameCreationSettings) gameCreationSettings.classList.remove('hidden');
+            if (gameJoinInfo) gameJoinInfo.classList.add('hidden');
         }
 
         // Initialize page

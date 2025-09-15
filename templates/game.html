@@ -165,6 +165,8 @@
             font-weight: 600;
             margin-bottom: 15px;
             color: #333;
+            display: flex;
+            align-items: center;
         }
 
         .input-group {
@@ -193,6 +195,27 @@
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
 
+        .input-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        details {
+            margin: 20px 0;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        details summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
         .btn {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
@@ -209,6 +232,229 @@
         .btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 8px 25px rgba(149, 165, 166, 0.3);
+        }
+
+        .lre-card {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+        }
+
+        .lre-card .info-label {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .lre-card.lre-flash {
+            background: linear-gradient(135deg, #27ae60 0%, #229954 100%) !important;
+            transition: background 0.3s ease;
+        }
+
+        .tooltip-container {
+            position: relative;
+            display: inline-block;
+            margin-left: 8px;
+        }
+
+        .info-icon {
+            color: #3498db;
+            cursor: help;
+            font-size: 0.9em;
+        }
+
+        .info-icon:hover {
+            color: #2980b9;
+        }
+
+        .tooltip-text {
+            visibility: hidden;
+            width: 300px;
+            background: rgba(52, 152, 219, 0.95);
+            color: white;
+            text-align: center;
+            border-radius: 8px;
+            padding: 12px;
+            position: absolute;
+            z-index: 1000;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -150px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.85em;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: rgba(52, 152, 219, 0.95) transparent transparent transparent;
+        }
+
+        .tooltip-container:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .marketplace-actions {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            justify-content: center;
+        }
+
+        .available-games {
+            min-height: 200px;
+        }
+
+        .loading-games {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .game-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .game-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .game-title {
+            font-size: 1.2em;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .game-status {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .game-status.creator-status {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        }
+
+        .game-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .game-detail {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .game-detail:last-child {
+            border-bottom: none;
+        }
+
+        .game-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn-join {
+            background: linear-gradient(135deg, #27ae60 0%, #229954 100%);
+        }
+
+        .btn-join:hover {
+            box-shadow: 0 8px 25px rgba(39, 174, 96, 0.3);
+        }
+
+        .no-games {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .liquidation-info {
+            background: rgba(52, 152, 219, 0.1);
+            border: 1px solid rgba(52, 152, 219, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        .liquidation-title {
+            font-size: 1.3em;
+            font-weight: 700;
+            color: #2980b9;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .liquidation-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .liquidation-detail {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(52, 152, 219, 0.2);
+        }
+
+        .liquidation-detail:last-child {
+            border-bottom: none;
+        }
+
+        .player-details {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .player-extra-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .player-extra-info small {
+            color: #666;
+            font-size: 0.8em;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
         }
 
         .btn:disabled {
@@ -407,30 +653,102 @@
             </div>
         </div>
 
-        <!-- Join Game Section -->
-        <div class="join-section" id="joinSection">
-            <h2>Join Game</h2>
-            <p>Enter your name to join the current game or start a new one!</p>
+        <!-- Marketplace Section -->
+        <div class="join-section" id="marketplaceSection">
+            <h2><i class="fas fa-store"></i> Game Marketplace</h2>
+            <p>Join existing games or create your own!</p>
+            
+            <div class="marketplace-actions">
+                <button class="btn" onclick="showCreateGameSection()">
+                    <i class="fas fa-plus"></i> Create New Game
+                </button>
+                <button class="btn btn-secondary" onclick="refreshMarketplace()">
+                    <i class="fas fa-sync"></i> Refresh
+                </button>
+            </div>
+            
+            <div id="availableGames" class="available-games">
+                <div class="loading-games">
+                    <i class="fas fa-spinner fa-spin"></i> Loading games...
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Creation Section -->
+        <div class="join-section hidden" id="createGameSection">
+            <h2>Create Custom Game</h2>
+            <p>Create a game with custom bonding curve parameters!</p>
             
             <div class="join-form">
-                <div class="input-group">
-                    <label for="playerName">Player Name</label>
-                    <input type="text" id="playerName" placeholder="Enter your name">
+                <div class="input-row">
+                    <div class="input-group">
+                        <label for="creatorName">Your Name</label>
+                        <input type="text" id="creatorName" placeholder="Enter your name" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="lobbyDuration">Game Duration (min)</label>
+                        <input type="number" id="lobbyDuration" value="30" min="5" max="120">
+                    </div>
+                    <div class="input-group">
+                        <label for="lobbyInitialUsdc">Starting Money ($)</label>
+                        <input type="number" id="lobbyInitialUsdc" value="1000" min="100" max="10000" step="100">
+                    </div>
                 </div>
-                <div class="input-group">
-                    <label for="gameDuration">Game Duration (minutes)</label>
-                    <input type="number" id="gameDuration" value="30" min="5" max="120">
+                <div class="input-row">
+                    <div class="input-group">
+                        <label for="minPlayers">Min Players</label>
+                        <input type="number" id="minPlayers" value="2" min="2" max="10">
+                    </div>
+                    <div class="input-group">
+                        <label for="maxPlayers">Max Players</label>
+                        <input type="number" id="maxPlayers" value="8" min="2" max="10">
+                    </div>
                 </div>
-                <div class="input-group">
-                    <label for="initialUsdc">Starting Money ($)</label>
-                    <input type="number" id="initialUsdc" value="1000" min="100" max="10000" step="100">
-                </div>
-                <button class="btn" onclick="joinGame()">
-                    <span id="joinBtnText">Join Game</span>
-                    <span class="loading hidden" id="joinLoading"></span>
+                
+                <details>
+                    <summary>Advanced Bonding Curve Parameters</summary>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label for="slope">Slope</label>
+                            <input type="number" id="slope" value="0.00002" step="0.00001" min="0.00001">
+                        </div>
+                        <div class="input-group">
+                            <label for="tierWidth">Tier Width</label>
+                            <input type="number" id="tierWidth" value="10000" min="1000" max="100000" step="1000">
+                        </div>
+                        <div class="input-group">
+                            <label for="buyFee">Buy Fee (%)</label>
+                            <input type="number" id="buyFee" value="2" min="0" max="10" step="0.1">
+                        </div>
+                    </div>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label for="sellFee">Sell Fee (%)</label>
+                            <input type="number" id="sellFee" value="3.5" min="0" max="10" step="0.1">
+                        </div>
+                        <div class="input-group">
+                            <label for="floorTokens">Floor Tokens</label>
+                            <input type="number" id="floorTokens" value="10000" min="1000" max="100000" step="1000">
+                        </div>
+                        <div class="input-group">
+                            <label for="initialLf">Initial Floor Value ($)</label>
+                            <input type="number" id="initialLf" value="10000" min="1000" max="100000" step="1000">
+                        </div>
+                    </div>
+                </details>
+                
+                <button class="btn" onclick="createMarketplaceGame()">
+                    <span id="createGameBtnText">Create Game</span>
+                    <span class="loading hidden" id="createGameLoading"></span>
+                </button>
+                
+                <button class="btn btn-secondary" onclick="showMarketplace()" style="margin-top: 10px;">
+                    Back to Marketplace
                 </button>
             </div>
         </div>
+
+
 
         <!-- Game Interface -->
         <div id="gameInterface" class="hidden">
@@ -486,7 +804,21 @@
                             <div class="info-label">Total Supply</div>
                             <div class="info-value"><span id="totalSupply">0</span></div>
                         </div>
+                        <div class="info-card">
+                            <div class="info-label">Floor Accumulation</div>
+                            <div class="info-value">$<span id="floorAccumulation">0.00</span></div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-label">Staker Pool</div>
+                            <div class="info-value">$<span id="stakerAccumulation">0.00</span></div>
+                        </div>
+                        <div class="info-card lre-card">
+                            <div class="info-label">Next LRE in</div>
+                            <div class="info-value"><span id="lreCountdown">--:--</span></div>
+                        </div>
                     </div>
+                    
+
                     
                     <div class="trading-controls">
                         <div class="trade-section">
@@ -512,7 +844,15 @@
                         </div>
                         
                         <div class="trade-section">
-                            <div class="trade-title">Stake Tokens</div>
+                            <div class="trade-title">
+                                Stake Tokens
+                                <div class="tooltip-container">
+                                    <i class="fas fa-info-circle info-icon"></i>
+                                    <div class="tooltip-text">
+                                        Staking uses max looping (5x leverage) which increases buying pressure and may raise token price
+                                    </div>
+                                </div>
+                            </div>
                             <div class="input-group">
                                 <label>Token Amount</label>
                                 <input type="number" id="stakeAmount" placeholder="0.00" step="0.01">
@@ -551,7 +891,7 @@
                 <div class="game-panel">
                     <div class="panel-title">
                         <i class="fas fa-trophy"></i>
-                        Leaderboard
+                        Leaderboard (Unrealized PnL)
                     </div>
                     <div class="leaderboard" id="leaderboard">
                         <!-- Leaderboard items will be populated here -->
@@ -564,9 +904,15 @@
         <div id="gameOverScreen" class="hidden">
             <div class="game-over">
                 <h1><i class="fas fa-flag-checkered"></i> Game Over!</h1>
+                
+                <div id="liquidationInfo" class="liquidation-info">
+                    <!-- Liquidation details will be populated here -->
+                </div>
+                
                 <div id="finalRankings"></div>
-                <button class="btn" onclick="startNewGame()" style="margin-top: 30px;">
-                    Start New Game
+                
+                <button class="btn" onclick="returnToMarketplace()" style="margin-top: 30px;">
+                    Return to Marketplace
                 </button>
             </div>
         </div>
@@ -576,6 +922,31 @@
         let gameData = null;
         let priceChart = null;
         let gameUpdateInterval = null;
+        let playerId = generatePlayerId();
+
+        // Generate unique player ID for this tab/session
+        function generatePlayerId() {
+            const id = 'player_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            return id;
+        }
+
+        // Currency formatting helper
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(amount);
+        }
+
+        // Number formatting helper
+        function formatNumber(amount, decimals = 2) {
+            return new Intl.NumberFormat('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            }).format(amount);
+        }
 
         // Initialize chart
         function initChart() {
@@ -610,51 +981,14 @@
             });
         }
 
-        // Join game
-        async function joinGame() {
-            const name = document.getElementById('playerName').value.trim();
-            if (!name) {
-                alert('Please enter your name');
-                return;
-            }
 
-            const duration = parseInt(document.getElementById('gameDuration').value);
-            const initialUsdc = parseInt(document.getElementById('initialUsdc').value);
-
-            document.getElementById('joinBtnText').textContent = 'Joining...';
-            document.getElementById('joinLoading').classList.remove('hidden');
-
-            try {
-                const response = await fetch('/join_game', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ name, duration, initial_usdc: initialUsdc })
-                });
-
-                const result = await response.json();
-                
-                if (result.success) {
-                    document.getElementById('joinSection').classList.add('hidden');
-                    document.getElementById('gameInterface').classList.remove('hidden');
-                    
-                    // Start game updates
-                    startGameUpdates();
-                    initChart();
-                } else {
-                    alert('Failed to join game: ' + result.message);
-                }
-            } catch (error) {
-                alert('Error joining game: ' + error.message);
-            }
-
-            document.getElementById('joinBtnText').textContent = 'Join Game';
-            document.getElementById('joinLoading').classList.add('hidden');
-        }
 
         // Start game updates
         function startGameUpdates() {
+            // Clear any existing interval
+            if (gameUpdateInterval) {
+                clearInterval(gameUpdateInterval);
+            }
             updateGameStatus();
             gameUpdateInterval = setInterval(updateGameStatus, 1000);
         }
@@ -662,18 +996,80 @@
         // Update game status
         async function updateGameStatus() {
             try {
-                const response = await fetch('/game_status');
+                console.log(`FRONTEND DEBUG: updateGameStatus called for player '${playerId}' (type: ${typeof playerId})`);
+                const response = await fetch(`/game_status?player_id=${playerId}`);
                 const data = await response.json();
+                
+                // Debug logging for creators
+                if (data && !data.active && data.message) {
+                    console.log('FRONTEND DEBUG: Game status for player', playerId, ':', data.message);
+                }
 
                 if (!data.active) {
-                    // Game ended
+                    // Check if there's an active lobby
+                    if (data.lobby && data.lobby.active) {
+                        // Update lobby status
+                        updateLobbyStatus(data.lobby);
+                        return;
+                    }
+                    
+                    // Only show game over if there are final rankings (game actually ended)
+                    if (data.final_rankings && data.final_rankings.length > 0) {
+                        clearInterval(gameUpdateInterval);
+                        showGameOver(data.final_rankings);
+                        return;
+                    }
+                    
+                    // No active game and no final rankings - show marketplace
                     clearInterval(gameUpdateInterval);
-                    showGameOver(data.final_rankings || []);
+                    document.getElementById('gameInterface').classList.add('hidden');
+                    document.getElementById('gameOverScreen').classList.add('hidden');
+                    document.getElementById('marketplaceSection').classList.remove('hidden');
+                    
+                    // Reset status bar
+                    document.getElementById('timer').textContent = '--:--';
+                    document.getElementById('playerCount').textContent = '0';
+                    document.getElementById('marketPrice').textContent = '0.00';
                     return;
+                } else {
+                    // Game is active - ensure all players see the game interface
+                    console.log('Game is active for player', playerId, '- transitioning to game interface');
+                    
+                    const marketplaceSection = document.getElementById('marketplaceSection');
+                    const createGameSection = document.getElementById('createGameSection');
+                    const gameInterface = document.getElementById('gameInterface');
+                    
+                    if (!marketplaceSection.classList.contains('hidden')) {
+                        marketplaceSection.classList.add('hidden');
+                        console.log('Hidden marketplace section');
+                    }
+                    if (!createGameSection.classList.contains('hidden')) {
+                        createGameSection.classList.add('hidden');
+                        console.log('Hidden create game section');
+                    }
+                    if (gameInterface.classList.contains('hidden')) {
+                        gameInterface.classList.remove('hidden');
+                        console.log('Showing game interface');
+                        // Initialize chart if game just became active
+                        if (!priceChart) {
+                            initChart();
+                            console.log('Initialized chart');
+                        }
+                    }
                 }
 
                 gameData = data;
                 updateUI(data);
+                
+                // Hide marketplace and creation sections when game is active
+                const marketplaceSection = document.getElementById('marketplaceSection');
+                const createGameSection = document.getElementById('createGameSection');
+                if (marketplaceSection && !marketplaceSection.classList.contains('hidden')) {
+                    marketplaceSection.classList.add('hidden');
+                }
+                if (createGameSection && !createGameSection.classList.contains('hidden')) {
+                    createGameSection.classList.add('hidden');
+                }
             } catch (error) {
                 console.error('Error updating game status:', error);
             }
@@ -691,27 +1087,35 @@
             document.getElementById('playerCount').textContent = data.rankings.length;
 
             // Update market price
-            document.getElementById('marketPrice').textContent = data.protocol.market_price.toFixed(4);
-            document.getElementById('currentMarketPrice').textContent = data.protocol.market_price.toFixed(4);
+            document.getElementById('marketPrice').textContent = formatCurrency(data.protocol.market_price).replace('$', '');
+            document.getElementById('currentMarketPrice').textContent = formatCurrency(data.protocol.market_price).replace('$', '');
 
             // Update portfolio
-            document.getElementById('usdcBalance').textContent = data.player.usdc.toFixed(2);
-            document.getElementById('tokenBalance').textContent = data.player.tokens.toFixed(2);
-            document.getElementById('stakedBalance').textContent = data.player.staked_tokens.toFixed(2);
+            document.getElementById('usdcBalance').textContent = formatCurrency(data.player.usdc).replace('$', '');
+            document.getElementById('tokenBalance').textContent = formatNumber(data.player.tokens);
+            document.getElementById('stakedBalance').textContent = formatNumber(data.player.staked_tokens);
 
             // Update PnL
             const pnlElement = document.getElementById('pnlDisplay');
             const pnl = data.player.current_pnl;
             const pnlPercent = data.player.pnl_percentage;
-            pnlElement.textContent = `$${pnl.toFixed(2)} (${pnlPercent.toFixed(2)}%)`;
+            pnlElement.textContent = `${formatCurrency(pnl)} (${pnlPercent.toFixed(2)}%)`;
             pnlElement.className = `balance-value ${pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}`;
 
             // Update protocol info
-            document.getElementById('floorPrice').textContent = data.protocol.floor_price.toFixed(4);
-            document.getElementById('totalSupply').textContent = Math.floor(data.protocol.total_supply);
+            document.getElementById('floorPrice').textContent = formatCurrency(data.protocol.floor_price).replace('$', '');
+            document.getElementById('totalSupply').textContent = formatNumber(Math.floor(data.protocol.total_supply), 0);
+            document.getElementById('floorAccumulation').textContent = formatCurrency(data.protocol.floor_accumulation).replace('$', '');
+            document.getElementById('stakerAccumulation').textContent = formatCurrency(data.protocol.staker_accumulation).replace('$', '');
             
             const premium = ((data.protocol.market_price - data.protocol.floor_price) / data.protocol.floor_price * 100);
             document.getElementById('premium').textContent = premium.toFixed(2) + '%';
+
+            // Update LRE countdown
+            updateLRECountdown(data.protocol);
+
+            // Check for LRE event
+            checkLREEvent(data.protocol);
 
             // Update leaderboard
             updateLeaderboard(data.rankings);
@@ -740,7 +1144,7 @@
                         <div class="player-name">${player.name}${player.is_you ? ' (You)' : ''}</div>
                     </div>
                     <div class="player-pnl ${player.pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}">
-                        $${player.pnl.toFixed(2)}
+                        ${formatCurrency(player.pnl)}
                     </div>
                 `;
                 
@@ -777,7 +1181,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -805,7 +1209,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -832,7 +1236,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -859,7 +1263,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ amount })
+                    body: JSON.stringify({ amount, player_id: playerId })
                 });
 
                 const result = await response.json();
@@ -878,8 +1282,32 @@
             document.getElementById('gameInterface').classList.add('hidden');
             document.getElementById('gameOverScreen').classList.remove('hidden');
 
+            // Display liquidation information
+            const liquidationDiv = document.getElementById('liquidationInfo');
+            const liquidationInfo = gameData.liquidation_info || {};
+            
+            liquidationDiv.innerHTML = `
+                <div class="liquidation-title">
+                    <i class="fas fa-coins"></i> Final Liquidation Summary
+                </div>
+                <div class="liquidation-details">
+                    <div class="liquidation-detail">
+                        <span>Total Liquidity Distributed:</span>
+                        <span>${formatCurrency(liquidationInfo.total_liquidity_distributed || 0)}</span>
+                    </div>
+                    <div class="liquidation-detail">
+                        <span>Total Tokens:</span>
+                        <span>${formatNumber(liquidationInfo.total_tokens || 0)}</span>
+                    </div>
+                    <div class="liquidation-detail">
+                        <span>Liquidation Value per Token:</span>
+                        <span>${formatCurrency(liquidationInfo.liquidation_value_per_token || 0)}</span>
+                    </div>
+                </div>
+            `;
+
             const rankingsDiv = document.getElementById('finalRankings');
-            rankingsDiv.innerHTML = '<h2>Final Rankings</h2>';
+            rankingsDiv.innerHTML = '<h2>Final Rankings (Realized PnL)</h2>';
 
             rankings.forEach(([playerId, player], index) => {
                 const item = document.createElement('div');
@@ -890,18 +1318,34 @@
                 else if (index === 1) rankClass = 'second';
                 else if (index === 2) rankClass = 'third';
 
+                const realizedPnL = player.final_realized_pnl || player.final_pnl || 0;
+                const unrealizedPnL = player.unrealized_pnl || 0;
+                const liquidationPayout = player.liquidation_payout || 0;
+
                 item.innerHTML = `
                     <div class="player-info">
                         <div class="rank ${rankClass}">${index + 1}</div>
-                        <div class="player-name">${player.name}</div>
+                        <div class="player-details">
+                            <div class="player-name">${player.name}</div>
+                            <div class="player-extra-info">
+                                <small>Liquidation: ${formatCurrency(liquidationPayout)}</small>
+                                <small>Unrealized: ${formatCurrency(unrealizedPnL)}</small>
+                            </div>
+                        </div>
                     </div>
-                    <div class="player-pnl ${player.final_pnl >= 0 ? 'pnl-positive' : 'pnl-negative'}">
-                        $${player.final_pnl.toFixed(2)}
+                    <div class="player-pnl ${realizedPnL >= 0 ? 'pnl-positive' : 'pnl-negative'}">
+                        ${formatCurrency(realizedPnL)}
                     </div>
                 `;
                 
                 rankingsDiv.appendChild(item);
             });
+        }
+
+        function returnToMarketplace() {
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('marketplaceSection').classList.remove('hidden');
+            refreshMarketplace();
         }
 
         // Start new game
@@ -924,10 +1368,312 @@
             }
         }
 
+        // Marketplace and game creation functions
+        function showMarketplace() {
+            document.getElementById('createGameSection').classList.add('hidden');
+            document.getElementById('marketplaceSection').classList.remove('hidden');
+            refreshMarketplace();
+        }
+
+        function showCreateGameSection() {
+            document.getElementById('marketplaceSection').classList.add('hidden');
+            document.getElementById('createGameSection').classList.remove('hidden');
+        }
+
+
+
+        async function createMarketplaceGame() {
+            const creatorName = document.getElementById('creatorName').value.trim();
+            if (!creatorName) {
+                alert('Please enter your name');
+                return;
+            }
+
+            document.getElementById('createGameBtnText').textContent = 'Creating...';
+            document.getElementById('createGameLoading').classList.remove('hidden');
+
+            try {
+                const gameParams = {
+                    creator_name: creatorName,
+                    duration: parseInt(document.getElementById('lobbyDuration').value),
+                    initial_usdc: parseInt(document.getElementById('lobbyInitialUsdc').value),
+                    min_players: parseInt(document.getElementById('minPlayers').value),
+                    max_players: parseInt(document.getElementById('maxPlayers').value),
+                    slope: parseFloat(document.getElementById('slope').value),
+                    tier_width: parseInt(document.getElementById('tierWidth').value),
+                    buy_fee: parseFloat(document.getElementById('buyFee').value) / 100,
+                    sell_fee: parseFloat(document.getElementById('sellFee').value) / 100,
+                    floor_tokens: parseInt(document.getElementById('floorTokens').value),
+                    initial_lf: parseInt(document.getElementById('initialLf').value),
+                    player_id: playerId
+                };
+
+                console.log(`FRONTEND DEBUG: Creating game with player_id: '${playerId}' (type: ${typeof playerId})`);
+                console.log('FRONTEND DEBUG: Full gameParams:', gameParams);
+
+                const response = await fetch('/create_game_marketplace', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(gameParams)
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('Game created successfully! It\'s now available in the marketplace.');
+                    showMarketplace();
+                    // Start polling for game status to detect when the game starts
+                    console.log('FRONTEND DEBUG: Creator polling with player ID:', playerId);
+                    startGameUpdates();
+                } else {
+                    alert('Failed to create game: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error creating game: ' + error.message);
+            }
+
+            document.getElementById('createGameBtnText').textContent = 'Create Game';
+            document.getElementById('createGameLoading').classList.add('hidden');
+        }
+
+        async function refreshMarketplace() {
+            const availableGamesDiv = document.getElementById('availableGames');
+            availableGamesDiv.innerHTML = '<div class="loading-games"><i class="fas fa-spinner fa-spin"></i> Loading games...</div>';
+
+            try {
+                const response = await fetch('/get_marketplace');
+                const data = await response.json();
+                
+                // Check if our created game is no longer in marketplace (might have started)
+                const hadCreatedGame = document.querySelector('.creator-status');
+                const stillHasCreatedGame = data.available_games.some(g => g.creator === playerId);
+                
+                if (hadCreatedGame && !stillHasCreatedGame) {
+                    console.log('Created game no longer in marketplace - checking if game started');
+                    // Our game might have started, force a game status check
+                    setTimeout(updateGameStatus, 500);
+                }
+                
+                displayAvailableGames(data.available_games);
+            } catch (error) {
+                availableGamesDiv.innerHTML = '<div class="no-games">Error loading games. Please try again.</div>';
+                console.error('Error loading marketplace:', error);
+            }
+        }
+
+        function displayAvailableGames(games) {
+            const availableGamesDiv = document.getElementById('availableGames');
+            
+            if (games.length === 0) {
+                availableGamesDiv.innerHTML = '<div class="no-games"><i class="fas fa-inbox"></i><br>No games available.<br>Create the first one!</div>';
+                return;
+            }
+            
+            availableGamesDiv.innerHTML = '';
+            
+            games.forEach(game => {
+                const gameCard = document.createElement('div');
+                gameCard.className = 'game-card';
+                
+                const isCreator = game.creator === playerId;
+                const statusText = isCreator ? 'Your Game - Waiting for Players' : 'Waiting for Players';
+                const buttonText = isCreator ? 'Waiting...' : (game.current_players >= game.params.max_players ? 'Full' : 'Join Game');
+                const buttonDisabled = isCreator || game.current_players >= game.params.max_players;
+                
+                gameCard.innerHTML = `
+                    <div class="game-header">
+                        <div class="game-title">Game #${game.id} by ${game.creator_name} ${isCreator ? '(You)' : ''}</div>
+                        <div class="game-status ${isCreator ? 'creator-status' : ''}">${statusText}</div>
+                    </div>
+                    <div class="game-details">
+                        <div class="game-detail">
+                            <span>Duration:</span>
+                            <span>${game.params.duration} minutes</span>
+                        </div>
+                        <div class="game-detail">
+                            <span>Starting Money:</span>
+                            <span>${formatCurrency(game.params.initial_usdc)}</span>
+                        </div>
+                        <div class="game-detail">
+                            <span>Players:</span>
+                            <span>${game.current_players}/${game.params.max_players} (min: ${game.params.min_players})</span>
+                        </div>
+                        <div class="game-detail">
+                            <span>Buy Fee:</span>
+                            <span>${(game.params.buy_fee * 100).toFixed(1)}%</span>
+                        </div>
+                        <div class="game-detail">
+                            <span>Sell Fee:</span>
+                            <span>${(game.params.sell_fee * 100).toFixed(1)}%</span>
+                        </div>
+                        <div class="game-detail">
+                            <span>Floor Tokens:</span>
+                            <span>${formatNumber(game.params.floor_tokens, 0)}</span>
+                        </div>
+                    </div>
+                    <div class="game-actions">
+                        <button class="btn btn-join" onclick="joinMarketplaceGame(${game.id})" ${buttonDisabled ? 'disabled' : ''}>
+                            ${buttonText}
+                        </button>
+                    </div>
+                `;
+                
+                availableGamesDiv.appendChild(gameCard);
+            });
+        }
+
+        async function joinMarketplaceGame(gameId) {
+            // Check if this is the creator's own game
+            const availableGames = await fetch('/get_marketplace').then(r => r.json());
+            const targetGame = availableGames.available_games.find(g => g.id === gameId);
+            
+            if (targetGame && targetGame.creator === playerId) {
+                alert('You are the creator of this game. Please wait for other players to join. The game will start automatically when enough players have joined.');
+                return;
+            }
+            
+            const playerName = prompt('Enter your name:');
+            if (!playerName) return;
+            
+            try {
+                const response = await fetch('/join_marketplace_game', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        game_id: gameId,
+                        player_id: playerId,
+                        player_name: playerName
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (result.game_started) {
+                        // Game started, hide marketplace and show game interface
+                        document.getElementById('marketplaceSection').classList.add('hidden');
+                        document.getElementById('gameInterface').classList.remove('hidden');
+                        startGameUpdates();
+                        initChart();
+                    } else {
+                        alert(result.message);
+                        refreshMarketplace(); // Refresh to show updated player count
+                    }
+                } else {
+                    if (result.error === 'Game not found') {
+                        alert('This game is no longer available. It may have already started or been cancelled.');
+                        refreshMarketplace();
+                    } else {
+                        alert('Failed to join game: ' + result.error);
+                    }
+                }
+            } catch (error) {
+                alert('Error joining game: ' + error.message);
+            }
+        }
+
+        function showLobbyWaiting() {
+            // Show lobby waiting interface
+            const waitingDiv = document.createElement('div');
+            waitingDiv.id = 'lobbyWaiting';
+            waitingDiv.className = 'join-section';
+            waitingDiv.innerHTML = `
+                <h2>Waiting for Players...</h2>
+                <p>Your lobby has been created! Waiting for more players to join.</p>
+                <div id="lobbyStatus">
+                    <div class="info-card">
+                        <div class="info-label">Players Joined</div>
+                        <div class="info-value"><span id="lobbyPlayerCount">1</span> / <span id="lobbyMinPlayers">2</span></div>
+                    </div>
+                </div>
+                <p>Share this page with other players so they can join your game!</p>
+            `;
+            document.body.appendChild(waitingDiv);
+        }
+
+        function updateLobbyStatus(lobbyData) {
+            // Update lobby player count
+            const playerCountEl = document.getElementById('lobbyPlayerCount');
+            const minPlayersEl = document.getElementById('lobbyMinPlayers');
+            
+            if (playerCountEl) {
+                playerCountEl.textContent = lobbyData.current_players;
+            }
+            if (minPlayersEl) {
+                minPlayersEl.textContent = lobbyData.min_players;
+            }
+            
+            // Check if we need to show lobby waiting interface
+            const lobbyWaiting = document.getElementById('lobbyWaiting');
+            if (!lobbyWaiting && lobbyData.active) {
+                showLobbyWaiting();
+            }
+        }
+
+        // LRE Management
+        let lastLRETime = 0;
+
+        function updateLRECountdown(protocolData) {
+            const countdownEl = document.getElementById('lreCountdown');
+            if (!countdownEl || !protocolData.time_until_lre) return;
+            
+            const timeUntilLRE = protocolData.time_until_lre;
+            const minutes = Math.floor(timeUntilLRE / 60);
+            const seconds = timeUntilLRE % 60;
+            
+            countdownEl.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            
+            // Color coding based on time remaining
+            const card = countdownEl.closest('.lre-card');
+            if (timeUntilLRE <= 30) {
+                card.style.background = 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)';
+            } else if (timeUntilLRE <= 60) {
+                card.style.background = 'linear-gradient(135deg, #f39c12 0%, #e67e22 100%)';
+            } else {
+                card.style.background = 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)';
+            }
+        }
+
+        function checkLREEvent(protocolData) {
+            // Check if LRE just occurred
+            if (protocolData.last_lre_time > lastLRETime && lastLRETime > 0) {
+                flashLRECard();
+            }
+            lastLRETime = protocolData.last_lre_time;
+        }
+
+        function flashLRECard() {
+            const lreCard = document.querySelector('.lre-card');
+            if (lreCard) {
+                lreCard.classList.add('lre-flash');
+                // Remove flash after 2 seconds
+                setTimeout(() => {
+                    lreCard.classList.remove('lre-flash');
+                }, 2000);
+            }
+        }
+
+
+
         // Initialize page
         document.addEventListener('DOMContentLoaded', function() {
-            // Check if already in a game
-            updateGameStatus();
+            // Show marketplace by default
+            document.getElementById('marketplaceSection').classList.remove('hidden');
+            document.getElementById('gameInterface').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('createGameSection').classList.add('hidden');
+            
+            // Load marketplace and check for active games
+            refreshMarketplace();
+            
+            // Only start game updates if we detect an active game
+            setTimeout(() => {
+                updateGameStatus();
+            }, 500); // Small delay to let marketplace load first
         });
     </script>
 </body>

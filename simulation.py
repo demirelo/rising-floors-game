@@ -202,24 +202,27 @@ class Protocol:
 
                 tier.tokens -= tokens_from_tier
                 self.supply -= tokens_from_tier
-                self.s_f -= tokens_from_tier
                 tokens_to_sell -= tokens_from_tier
                 
-                floor_part_value = tokens_from_tier * self.floor_price
-                paid_from_treasury = min(floor_part_value, self.treasury)
-                self.treasury -= paid_from_treasury
-                
-                premium_part_value = 0
-                if tier.price > self.floor_price:
-                    premium_part_value = tokens_from_tier * (tier.price - self.floor_price)
+                # For floor tier (tier 0), reduce from both s_f and treasury
+                if tier == self.tiers[0]:  # Floor tier
+                    self.s_f -= tokens_from_tier
+                    floor_part_value = tokens_from_tier * self.floor_price
+                    paid_from_treasury = min(floor_part_value, self.treasury)
+                    self.treasury -= paid_from_treasury
+                    
+                    usdc_paid_from_tier = paid_from_treasury
+                    total_floor_sold_value += paid_from_treasury
+                else:  # Premium tier
+                    # Premium tiers don't affect floor treasury
+                    premium_part_value = tokens_from_tier * tier.price
                     premium_part_value = min(premium_part_value, tier.liquidity)
                     tier.liquidity -= premium_part_value
+                    
+                    usdc_paid_from_tier = premium_part_value
+                    total_premium_sold_value += premium_part_value
 
-                usdc_paid_from_tier = paid_from_treasury + premium_part_value
                 gross_usdc_out += usdc_paid_from_tier
-                
-                total_floor_sold_value += paid_from_treasury
-                total_premium_sold_value += premium_part_value
         
         if gross_usdc_out > 0:
             total_fee = gross_usdc_out * (self.sell_fee + extra_fee)
@@ -306,9 +309,13 @@ class Protocol:
             usd_repaid = tokens_for_debt * self.floor_price
             agent.debt -= min(debt_to_repay, usd_repaid)
 
-        # 4. The remaining tokens become liquid
+        # 4. The remaining tokens should be sold back to the bonding curve
         liquid_tokens = tokens_to_unstake - tokens_for_debt
-        agent.tokens += liquid_tokens
+        if liquid_tokens > 0:
+            # Sell the liquid tokens back to the curve to unwind leverage
+            usdc_from_sale = self.sell(liquid_tokens)
+            # Give the player the USDC from the sale
+            agent.usdc += usdc_from_sale
 
         # 5. Update agent's total staked balance
         agent.staked_tokens -= tokens_to_unstake

@@ -1,4 +1,2 @@
-Flask
-numpy
-pandas 
-
+Flask>=3.0
+numpy>=1.26

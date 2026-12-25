@@ -1,6 +1,6 @@
 from flask import Flask, render_template, request, jsonify
 from simulation import run_simulation, calculate_initial_bonding_curve
-import json
+import os
 
 app = Flask(__name__)
 
@@ -49,4 +49,7 @@ def run():
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5001, debug=True) 
+    # The Flask debugger lets anyone who can reach the port run code on this
+    # computer. So: this computer only, and debug mode only on request.
+    app.run(host='127.0.0.1', port=5001, debug=os.environ.get('DEBUG') == '1')
+ 

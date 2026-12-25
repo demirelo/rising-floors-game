@@ -1,6 +1,5 @@
 import random
 import numpy as np
-import pandas as pd
 
 class Tier:
     def __init__(self, price, capacity, liquidity=0):
@@ -68,6 +67,7 @@ class Protocol:
         self.keeper_tax = 0.001
         self.history = {'time': [], 'floor_price': [], 'market_price': [], 'floor_apr': [], 'staking_apr': [], 'dev_revenue': [], 'agent_pnl': [[] for _ in range(50)], 'staked_history': [], 'staking_rewards_pool': []}
         self.current_tier_idx = 0
+        self.staked_area = 0.0  # Integral of staked_total over time
 
     def _update_current_tier_idx(self):
         cumulative_tokens = 0
@@ -490,10 +490,12 @@ class Protocol:
             except OverflowError:
                 floor_apr = float('inf')
 
-            time_history = np.array(self.history['time'])
-            staked_history = np.array(self.history['staked_history'])
+            time_history = self.history['time']
+            staked_history = self.history['staked_history']
             if len(time_history) > 1:
-                avg_staked = np.trapz(staked_history, time_history) / (time_history[-1] - time_history[0])
+                # Trapezoid rule, one step at a time (a step is one minute)
+                self.staked_area += (staked_history[-2] + staked_history[-1]) / 2
+                avg_staked = self.staked_area / (time_history[-1] - time_history[0])
             else:
                 avg_staked = self.staked_total
 
